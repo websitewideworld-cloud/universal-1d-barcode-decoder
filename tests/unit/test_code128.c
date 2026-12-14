@@ -31,7 +31,7 @@ static const int *code128_pattern(int code) {
     case 56:
         return (const int[]){3, 3, 1, 1, 2, 1};
     case 65:
-        return (const int[]){1, 2, 1, 4, 2, 1};
+        return (const int[]){1, 2, 1, 1, 2, 4};
     case 85:
         return (const int[]){1, 2, 4, 2, 1, 1};
     case 98:
