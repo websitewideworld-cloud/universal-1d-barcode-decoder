@@ -17,23 +17,23 @@ static const int *code128_pattern(int code) {
     case 33:
         return (const int[]){1, 1, 1, 3, 2, 3};
     case 34:
-        return (const int[]){1, 1, 2, 3, 3, 1};
+        return (const int[]){1, 3, 1, 1, 2, 3};
     case 40:
         return (const int[]){2, 3, 1, 1, 1, 3};
     case 41:
         return (const int[]){2, 3, 1, 3, 1, 1};
     case 44:
-        return (const int[]){1, 1, 3, 1, 2, 3};
+        return (const int[]){1, 3, 2, 1, 3, 1};
     case 56:
-        return (const int[]){3, 1, 1, 1, 2, 3};
+        return (const int[]){3, 3, 1, 1, 2, 1};
     case 65:
-        return (const int[]){1, 2, 1, 1, 2, 4};
+        return (const int[]){1, 2, 1, 4, 2, 1};
     case 85:
         return (const int[]){1, 2, 4, 2, 1, 1};
     case 98:
-        return (const int[]){1, 1, 4, 1, 1, 3};
+        return (const int[]){4, 1, 1, 3, 1, 1};
     case 99:
-        return (const int[]){2, 1, 1, 2, 1, 4};
+        return (const int[]){1, 1, 3, 1, 4, 1};
     case 103:
         return (const int[]){2, 1, 1, 4, 1, 2};
     case 104:
