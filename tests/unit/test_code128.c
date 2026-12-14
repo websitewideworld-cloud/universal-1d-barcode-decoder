@@ -8,42 +8,78 @@
 
 static const int *code128_pattern(int code) {
     switch (code) {
-    case 12:
-        return (const int[]){1, 1, 2, 2, 3, 2};
-    case 20:
-        return (const int[]){2, 2, 1, 2, 3, 1};
-    case 21:
-        return (const int[]){2, 1, 3, 2, 1, 2};
-    case 22:
-        return (const int[]){2, 2, 3, 1, 1, 2};
-    case 33:
-        return (const int[]){1, 1, 1, 3, 2, 3};
-    case 34:
-        return (const int[]){1, 3, 1, 1, 2, 3};
-    case 40:
-        return (const int[]){2, 3, 1, 1, 1, 3};
-    case 41:
-        return (const int[]){2, 3, 1, 3, 1, 1};
-    case 52:
-        return (const int[]){2, 1, 3, 3, 1, 1};
-    case 44:
-        return (const int[]){1, 3, 2, 1, 3, 1};
-    case 56:
-        return (const int[]){3, 3, 1, 1, 2, 1};
-    case 65:
-        return (const int[]){1, 2, 1, 1, 2, 4};
-    case 85:
-        return (const int[]){1, 2, 4, 2, 1, 1};
-    case 98:
-        return (const int[]){4, 1, 1, 3, 1, 1};
-    case 99:
-        return (const int[]){1, 1, 3, 1, 4, 1};
-    case 103:
-        return (const int[]){2, 1, 1, 4, 1, 2};
-    case 104:
-        return (const int[]){2, 1, 1, 2, 1, 4};
-    case 105:
-        return (const int[]){2, 1, 1, 2, 3, 2};
+    case 12: {
+        static const int pattern[] = {1, 1, 2, 2, 3, 2};
+        return pattern;
+    }
+    case 20: {
+        static const int pattern[] = {2, 2, 1, 2, 3, 1};
+        return pattern;
+    }
+    case 21: {
+        static const int pattern[] = {2, 1, 3, 2, 1, 2};
+        return pattern;
+    }
+    case 22: {
+        static const int pattern[] = {2, 2, 3, 1, 1, 2};
+        return pattern;
+    }
+    case 33: {
+        static const int pattern[] = {1, 1, 1, 3, 2, 3};
+        return pattern;
+    }
+    case 34: {
+        static const int pattern[] = {1, 3, 1, 1, 2, 3};
+        return pattern;
+    }
+    case 40: {
+        static const int pattern[] = {2, 3, 1, 1, 1, 3};
+        return pattern;
+    }
+    case 41: {
+        static const int pattern[] = {2, 3, 1, 3, 1, 1};
+        return pattern;
+    }
+    case 52: {
+        static const int pattern[] = {2, 1, 3, 3, 1, 1};
+        return pattern;
+    }
+    case 44: {
+        static const int pattern[] = {1, 3, 2, 1, 3, 1};
+        return pattern;
+    }
+    case 56: {
+        static const int pattern[] = {3, 3, 1, 1, 2, 1};
+        return pattern;
+    }
+    case 65: {
+        static const int pattern[] = {1, 2, 1, 1, 2, 4};
+        return pattern;
+    }
+    case 85: {
+        static const int pattern[] = {1, 2, 4, 2, 1, 1};
+        return pattern;
+    }
+    case 98: {
+        static const int pattern[] = {4, 1, 1, 3, 1, 1};
+        return pattern;
+    }
+    case 99: {
+        static const int pattern[] = {1, 1, 3, 1, 4, 1};
+        return pattern;
+    }
+    case 103: {
+        static const int pattern[] = {2, 1, 1, 4, 1, 2};
+        return pattern;
+    }
+    case 104: {
+        static const int pattern[] = {2, 1, 1, 2, 1, 4};
+        return pattern;
+    }
+    case 105: {
+        static const int pattern[] = {2, 1, 1, 2, 3, 2};
+        return pattern;
+    }
     default:
         return NULL;
     }
