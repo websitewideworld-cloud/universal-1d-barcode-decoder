@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(Universal1DBarcodeDecoder VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+option(BARCODE_BUILD_EXAMPLES "Build C API examples" ON)
+option(BARCODE_BUILD_TESTS "Build unit and integration tests" ON)
+
+add_library(universal_1d_barcode_decoder
+    src/c_api/barcode_c_api.cpp
+)
+add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
+
+target_include_directories(universal_1d_barcode_decoder
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+)
+
+if(MSVC)
+    target_compile_options(universal_1d_barcode_decoder PRIVATE /W4)
+else()
+    target_compile_options(universal_1d_barcode_decoder PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+if(BARCODE_BUILD_EXAMPLES)
+    add_executable(barcode_c_example examples/c/basic_example.c)
+    target_link_libraries(barcode_c_example PRIVATE Universal1D::BarcodeDecoder)
+endif()
+
+if(BARCODE_BUILD_TESTS)
+    enable_testing()
+    add_executable(test_c_api tests/unit/test_c_api.c)
+    target_link_libraries(test_c_api PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_c_api COMMAND test_c_api)
+endif()
