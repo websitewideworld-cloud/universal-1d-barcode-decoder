@@ -228,7 +228,7 @@ int main(int argc, char **argv) {
     {
         enum { w = 220, h = 24 };
         uint8_t img[w * h];
-        const int codes[] = {104, 40, 41, 99, 12, 34, 22};
+        const int codes[] = {104, 40, 41, 99, 12, 34, 20};
         render_codes(img, w, h, 1, codes, 7, 0);
         assert_text(engine, img, w, h, w, BARCODE_PIXEL_FORMAT_GRAY8, "HI1234", 0);
     }
@@ -236,7 +236,7 @@ int main(int argc, char **argv) {
     {
         enum { w = 180, h = 24 };
         uint8_t img[w * h];
-        const int codes[] = {104, 65, 98, 33, 85};
+        const int codes[] = {104, 65, 98, 33, 52};
         render_codes(img, w, h, 1, codes, 5, 0);
         assert_text(engine, img, w, h, w, BARCODE_PIXEL_FORMAT_GRAY8, "aA", 0);
     }
