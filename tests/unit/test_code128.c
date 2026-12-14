@@ -159,6 +159,10 @@ static void assert_text(barcode_engine_t *engine, const uint8_t *pixels, int32_t
     barcode_result_list_t *results = NULL;
     barcode_status_t status =
         barcode_engine_decode_image(engine, pixels, width, height, stride, format, &results);
+    if (status != BARCODE_STATUS_OK) {
+        fprintf(stderr, "Code128 decode failed: status=%d expected=%s orientation=%d\n",
+                (int)status, expected, (int)expected_orientation);
+    }
     assert(status == BARCODE_STATUS_OK);
     assert(barcode_engine_get_result_count(results) == 1);
 
@@ -175,7 +179,7 @@ int main(int argc, char **argv) {
     assert(engine != NULL);
 
     {
-        const int w = 120, h = 24;
+        enum { w = 120, h = 24 };
         uint8_t img[w * h];
         const int hi[] = {104, 40, 41, 20};
         render_codes(img, w, h, 1, hi, 4, 0);
@@ -198,7 +202,7 @@ int main(int argc, char **argv) {
     }
 
     {
-        const int w = 160, h = 20;
+        enum { w = 160, h = 20 };
         uint8_t img[w * h];
         const int hi[] = {104, 40, 41, 20};
         render_codes(img, w, h, 2, hi, 4, 1);
@@ -206,7 +210,7 @@ int main(int argc, char **argv) {
     }
 
     {
-        const int w = 140, h = 24;
+        enum { w = 140, h = 24 };
         uint8_t img[w * h];
         const int codes[] = {103, 33, 33};
         render_codes(img, w, h, 1, codes, 3, 0);
@@ -214,7 +218,7 @@ int main(int argc, char **argv) {
     }
 
     {
-        const int w = 180, h = 24;
+        enum { w = 180, h = 24 };
         uint8_t img[w * h];
         const int codes[] = {105, 12, 34, 56, 44};
         render_codes(img, w, h, 1, codes, 5, 0);
@@ -222,7 +226,7 @@ int main(int argc, char **argv) {
     }
 
     {
-        const int w = 220, h = 24;
+        enum { w = 220, h = 24 };
         uint8_t img[w * h];
         const int codes[] = {104, 40, 41, 99, 12, 34, 22};
         render_codes(img, w, h, 1, codes, 7, 0);
@@ -230,7 +234,7 @@ int main(int argc, char **argv) {
     }
 
     {
-        const int w = 180, h = 24;
+        enum { w = 180, h = 24 };
         uint8_t img[w * h];
         const int codes[] = {104, 65, 98, 33, 85};
         render_codes(img, w, h, 1, codes, 5, 0);
@@ -238,7 +242,7 @@ int main(int argc, char **argv) {
     }
 
     {
-        const int w = 120, h = 24;
+        enum { w = 120, h = 24 };
         uint8_t img[w * h];
         const int invalid[] = {104, 40, 41, 21};
         render_codes(img, w, h, 1, invalid, 4, 0);
