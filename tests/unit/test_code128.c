@@ -12,6 +12,8 @@ static const int *code128_pattern(int code) {
         return (const int[]){1, 1, 2, 2, 3, 2};
     case 20:
         return (const int[]){2, 2, 1, 2, 3, 1};
+    case 21:
+        return (const int[]){2, 1, 3, 2, 1, 2};
     case 22:
         return (const int[]){2, 2, 3, 1, 1, 2};
     case 33:
@@ -22,6 +24,8 @@ static const int *code128_pattern(int code) {
         return (const int[]){2, 3, 1, 1, 1, 3};
     case 41:
         return (const int[]){2, 3, 1, 3, 1, 1};
+    case 52:
+        return (const int[]){2, 1, 3, 3, 1, 1};
     case 44:
         return (const int[]){1, 3, 2, 1, 3, 1};
     case 56:
