@@ -22,7 +22,7 @@ int main(void) {
     assert(barcode_engine_get_result_count(results) == 0);
 
     barcode_engine_free_results(results);
-    assert(barcode_engine_get_supported_formats(NULL, 0) == 0);
+    assert(barcode_engine_get_supported_formats(NULL, 0) >= 1);
     barcode_engine_destroy(engine);
     return 0;
 }

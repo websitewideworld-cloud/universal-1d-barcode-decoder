@@ -12,6 +12,9 @@ option(BARCODE_BUILD_TESTS "Build unit and integration tests" ON)
 
 add_library(universal_1d_barcode_decoder
     src/c_api/barcode_c_api.cpp
+    src/image/gray_image.cpp
+    src/detection/scanline.cpp
+    src/decoders/common/code128_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -37,4 +40,8 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_c_api tests/unit/test_c_api.c)
     target_link_libraries(test_c_api PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_c_api COMMAND test_c_api)
+
+    add_executable(test_code128 tests/unit/test_code128.c)
+    target_link_libraries(test_code128 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_code128 COMMAND test_code128)
 endif()
