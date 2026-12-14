@@ -6,18 +6,12 @@
 namespace barcode {
 
 class Code128Decoder final : public OneDDecoder {
-public:
-    barcode_format_t format() const override {
-        return BARCODE_FORMAT_CODE_128;
-    }
+  public:
+    barcode_format_t format() const override { return BARCODE_FORMAT_CODE_128; }
 
-    const char *decoder_id() const override {
-        return "native_code128";
-    }
+    const char *decoder_id() const override { return "native_code128"; }
 
-    bool decode_scanline(const std::vector<int32_t> &runs,
-                         bool starts_with_bar,
-                         int32_t row_y,
+    bool decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
                          DecodedSymbol &out_symbol) const override;
 };
 

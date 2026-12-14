@@ -21,3 +21,7 @@ Native C/C++ implementation, CMake builds, a versioned C API, offline decoding, 
 ## Production rule
 
 No decoder claim is based solely on an enum, README list, encoder, or encoder/decoder round trip.
+
+## Symbology status
+
+Only formats implemented and tested independently by this project are listed as verified. Upstream ZXing-C++ or AnyDCode support is not project support. The current status is maintained in [docs/symbology_status.md](docs/symbology_status.md).

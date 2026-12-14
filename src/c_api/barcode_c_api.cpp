@@ -55,6 +55,40 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
         }
     }
 
+    const int32_t x_step = std::max<int32_t>(1, view.width / 16);
+    std::vector<uint8_t> column(static_cast<size_t>(view.height));
+    for (int32_t x = 0; x < view.width; x += x_step) {
+        for (int32_t y = 0; y < view.height; ++y) {
+            column[static_cast<size_t>(y)] = view.row(y)[x];
+        }
+
+        bool starts_with_bar = false;
+        runs.clear();
+        barcode::extract_run_lengths(column.data(), view.height, runs, starts_with_bar);
+        if (runs.size() < 10) {
+            continue;
+        }
+
+        for (const auto &decoder : engine->decoders) {
+            barcode::DecodedSymbol sym;
+            if (decoder->decode_scanline(runs, starts_with_bar, x, sym)) {
+                sym.orientation_degrees = sym.orientation_degrees == 180 ? 270 : 90;
+                sym.bounding_box = barcode_rect_t{x, 0, 1, view.height};
+
+                bool duplicate = false;
+                for (const auto &existing : list->storage) {
+                    if (existing.format == sym.format && existing.text == sym.text) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate) {
+                    list->storage.push_back(std::move(sym));
+                }
+            }
+        }
+    }
+
     list->items.reserve(list->storage.size());
     for (const auto &sym : list->storage) {
         barcode_result_t item{};
@@ -74,9 +108,7 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
 
 extern "C" {
 
-const char *barcode_engine_get_version(void) {
-    return BARCODE_VERSION_STRING;
-}
+const char *barcode_engine_get_version(void) { return BARCODE_VERSION_STRING; }
 
 barcode_engine_t *barcode_engine_create(void) {
     auto *engine = new (std::nothrow) barcode_engine_t();
@@ -86,17 +118,13 @@ barcode_engine_t *barcode_engine_create(void) {
     return engine;
 }
 
-void barcode_engine_destroy(barcode_engine_t *engine) {
-    delete engine;
-}
+void barcode_engine_destroy(barcode_engine_t *engine) { delete engine; }
 
-barcode_status_t barcode_engine_decode_gray(barcode_engine_t *engine,
-                                            const uint8_t *gray_pixels,
-                                            int32_t width,
-                                            int32_t height,
-                                            int32_t row_stride,
+barcode_status_t barcode_engine_decode_gray(barcode_engine_t *engine, const uint8_t *gray_pixels,
+                                            int32_t width, int32_t height, int32_t row_stride,
                                             barcode_result_list_t **out_results) {
-    if (!engine || !gray_pixels || !out_results || width <= 0 || height <= 0 || row_stride < width) {
+    if (!engine || !gray_pixels || !out_results || width <= 0 || height <= 0 ||
+        row_stride < width) {
         return BARCODE_STATUS_INVALID_ARGUMENT;
     }
 
@@ -104,11 +132,8 @@ barcode_status_t barcode_engine_decode_gray(barcode_engine_t *engine,
     return decode_gray_view(engine, view, out_results);
 }
 
-barcode_status_t barcode_engine_decode_image(barcode_engine_t *engine,
-                                             const uint8_t *pixels,
-                                             int32_t width,
-                                             int32_t height,
-                                             int32_t row_stride,
+barcode_status_t barcode_engine_decode_image(barcode_engine_t *engine, const uint8_t *pixels,
+                                             int32_t width, int32_t height, int32_t row_stride,
                                              barcode_pixel_format_t pixel_format,
                                              barcode_result_list_t **out_results) {
     if (!engine || !pixels || !out_results || width <= 0 || height <= 0 || row_stride <= 0) {
@@ -117,7 +142,8 @@ barcode_status_t barcode_engine_decode_image(barcode_engine_t *engine,
 
     std::vector<uint8_t> gray_storage;
     barcode::GrayImageView view;
-    if (!barcode::convert_to_gray(pixels, width, height, row_stride, pixel_format, gray_storage, view)) {
+    if (!barcode::convert_to_gray(pixels, width, height, row_stride, pixel_format, gray_storage,
+                                  view)) {
         return BARCODE_STATUS_INVALID_ARGUMENT;
     }
 
@@ -128,8 +154,7 @@ size_t barcode_engine_get_result_count(const barcode_result_list_t *results) {
     return results ? results->items.size() : 0;
 }
 
-barcode_status_t barcode_engine_get_result(const barcode_result_list_t *results,
-                                           size_t index,
+barcode_status_t barcode_engine_get_result(const barcode_result_list_t *results, size_t index,
                                            barcode_result_t *out_result) {
     if (!results || !out_result || index >= results->items.size()) {
         return BARCODE_STATUS_INVALID_ARGUMENT;
@@ -138,12 +163,9 @@ barcode_status_t barcode_engine_get_result(const barcode_result_list_t *results,
     return BARCODE_STATUS_OK;
 }
 
-void barcode_engine_free_results(barcode_result_list_t *results) {
-    delete results;
-}
+void barcode_engine_free_results(barcode_result_list_t *results) { delete results; }
 
-size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats,
-                                            size_t max_formats) {
+size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_t max_formats) {
     static constexpr barcode_format_t kSupported[] = {
         BARCODE_FORMAT_CODE_128,
     };

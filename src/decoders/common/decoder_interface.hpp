@@ -19,14 +19,12 @@ struct DecodedSymbol {
 };
 
 class OneDDecoder {
-public:
+  public:
     virtual ~OneDDecoder() = default;
     virtual barcode_format_t format() const = 0;
     virtual const char *decoder_id() const = 0;
-    virtual bool decode_scanline(const std::vector<int32_t> &runs,
-                                 bool starts_with_bar,
-                                 int32_t row_y,
-                                 DecodedSymbol &out_symbol) const = 0;
+    virtual bool decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
+                                 int32_t row_y, DecodedSymbol &out_symbol) const = 0;
 };
 
 } // namespace barcode

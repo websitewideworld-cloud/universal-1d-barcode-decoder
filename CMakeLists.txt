@@ -43,5 +43,5 @@ if(BARCODE_BUILD_TESTS)
 
     add_executable(test_code128 tests/unit/test_code128.c)
     target_link_libraries(test_code128 PRIVATE Universal1D::BarcodeDecoder)
-    add_test(NAME test_code128 COMMAND test_code128)
+    add_test(NAME test_code128 COMMAND test_code128 ${CMAKE_SOURCE_DIR}/tests/test_vectors)
 endif()

@@ -15,9 +15,7 @@ namespace barcode {
  * @param out_runs Alternating run lengths in pixels.
  * @param out_starts_with_bar True if out_runs[0] is a dark bar, false if light space.
  */
-void extract_run_lengths(const uint8_t *row,
-                         int32_t width,
-                         std::vector<int32_t> &out_runs,
+void extract_run_lengths(const uint8_t *row, int32_t width, std::vector<int32_t> &out_runs,
                          bool &out_starts_with_bar);
 
 } // namespace barcode
