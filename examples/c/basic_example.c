@@ -15,8 +15,7 @@ int main(void) {
     uint8_t blank_gray[16 * 16] = {0};
     barcode_result_list_t *results = NULL;
     barcode_status_t status = barcode_engine_decode_gray(engine, blank_gray, 16, 16, 16, &results);
-    printf("Decode status on blank buffer: %d (count=%zu)\n",
-           (int)status,
+    printf("Decode status on blank buffer: %d (count=%zu)\n", (int)status,
            barcode_engine_get_result_count(results));
 
     barcode_engine_free_results(results);

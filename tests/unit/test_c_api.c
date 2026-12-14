@@ -11,11 +11,13 @@ int main(void) {
     assert(engine != NULL);
 
     barcode_result_list_t *results = NULL;
-    assert(barcode_engine_decode_gray(engine, NULL, 16, 16, 16, &results) == BARCODE_STATUS_INVALID_ARGUMENT);
+    assert(barcode_engine_decode_gray(engine, NULL, 16, 16, 16, &results) ==
+           BARCODE_STATUS_INVALID_ARGUMENT);
     assert(results == NULL);
 
     uint8_t blank[16 * 16] = {0};
-    assert(barcode_engine_decode_gray(engine, blank, 16, 16, 16, &results) == BARCODE_STATUS_NOT_FOUND);
+    assert(barcode_engine_decode_gray(engine, blank, 16, 16, 16, &results) ==
+           BARCODE_STATUS_NOT_FOUND);
     assert(results != NULL);
     assert(barcode_engine_get_result_count(results) == 0);
 
