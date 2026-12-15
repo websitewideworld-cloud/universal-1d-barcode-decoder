@@ -62,6 +62,9 @@ add_library(universal_1d_barcode_decoder
     src/decoders/common/stacked_1d_decoder.cpp
     src/decoders/other/patch_code_decoder.cpp
     src/decoders/postal/postal_variants_decoder.cpp
+    src/decoders/other/code39_variants_decoder.cpp
+    src/decoders/common/extended_variants_decoder.cpp
+    src/decoders/postal/batch9_postal_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -155,4 +158,8 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_batch8 tests/unit/test_batch8.c)
     target_link_libraries(test_batch8 PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_batch8 COMMAND test_batch8)
+
+    add_executable(test_batch9 tests/unit/test_batch9.c)
+    target_link_libraries(test_batch9 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_batch9 COMMAND test_batch9)
 endif()

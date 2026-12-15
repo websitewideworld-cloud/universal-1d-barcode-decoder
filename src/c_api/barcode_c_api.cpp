@@ -22,6 +22,7 @@
 #include "../decoders/common/decoder_interface.hpp"
 #include "../decoders/common/ean_addon_decoder.hpp"
 #include "../decoders/common/ean_upc_decoder.hpp"
+#include "../decoders/common/extended_variants_decoder.hpp"
 #include "../decoders/common/gs1_128_decoder.hpp"
 #include "../decoders/common/stacked_1d_decoder.hpp"
 #include "../decoders/common/telepen_decoder.hpp"
@@ -30,6 +31,7 @@
 #include "../decoders/other/bc412_decoder.hpp"
 #include "../decoders/other/channel_code_decoder.hpp"
 #include "../decoders/other/code32_decoder.hpp"
+#include "../decoders/other/code39_variants_decoder.hpp"
 #include "../decoders/other/dx_film_edge_decoder.hpp"
 #include "../decoders/other/flattermarken_decoder.hpp"
 #include "../decoders/other/patch_code_decoder.hpp"
@@ -37,6 +39,7 @@
 #include "../decoders/pharmacode/pharmacode_one_track_decoder.hpp"
 #include "../decoders/pharmacode/pharmacode_two_track_decoder.hpp"
 #include "../decoders/postal/auspost_decoder.hpp"
+#include "../decoders/postal/batch9_postal_decoder.hpp"
 #include "../decoders/postal/cepnet_decoder.hpp"
 #include "../decoders/postal/fim_decoder.hpp"
 #include "../decoders/postal/imb_decoder.hpp"
@@ -255,6 +258,26 @@ barcode_engine_t *barcode_engine_create(void) {
             std::make_unique<barcode::PostalVariantDecoder>(BARCODE_FORMAT_POSTBAR_G12));
         engine->decoders.push_back(
             std::make_unique<barcode::PostalVariantDecoder>(BARCODE_FORMAT_SINGAPORE_POST));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Code39VariantDecoder>(BARCODE_FORMAT_TRI_OPTIC));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Code39VariantDecoder>(BARCODE_FORMAT_HIBC_CODE39));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Code39VariantDecoder>(BARCODE_FORMAT_LOGMARS));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Code39VariantDecoder>(BARCODE_FORMAT_VIN));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Code39VariantDecoder>(BARCODE_FORMAT_CODE_39_EXTENDED));
+        engine->decoders.push_back(
+            std::make_unique<barcode::ExtendedVariantDecoder>(BARCODE_FORMAT_HIBC_CODE128));
+        engine->decoders.push_back(
+            std::make_unique<barcode::ExtendedVariantDecoder>(BARCODE_FORMAT_CODE_93_EXTENDED));
+        engine->decoders.push_back(
+            std::make_unique<barcode::ExtendedVariantDecoder>(BARCODE_FORMAT_TELEPEN_NUMERIC));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Batch9PostalDecoder>(BARCODE_FORMAT_SWISS_POST));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Batch9PostalDecoder>(BARCODE_FORMAT_CHINA_POST));
     }
     return engine;
 }
@@ -370,6 +393,16 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_AUSTRALIA_POST_REPLY_PAID,
         BARCODE_FORMAT_AUSTRALIA_POST_ROUTING,
         BARCODE_FORMAT_AUSTRALIA_POST_REDIRECTION,
+        BARCODE_FORMAT_TRI_OPTIC,
+        BARCODE_FORMAT_HIBC_CODE39,
+        BARCODE_FORMAT_HIBC_CODE128,
+        BARCODE_FORMAT_LOGMARS,
+        BARCODE_FORMAT_VIN,
+        BARCODE_FORMAT_CODE_39_EXTENDED,
+        BARCODE_FORMAT_CODE_93_EXTENDED,
+        BARCODE_FORMAT_SWISS_POST,
+        BARCODE_FORMAT_CHINA_POST,
+        BARCODE_FORMAT_TELEPEN_NUMERIC,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {
