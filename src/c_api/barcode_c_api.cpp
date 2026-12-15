@@ -28,6 +28,7 @@
 #include "../decoders/common/telepen_decoder.hpp"
 #include "../decoders/msi/msi_decoder.hpp"
 #include "../decoders/msi/uk_plessey_decoder.hpp"
+#include "../decoders/other/batch11_decoders.hpp"
 #include "../decoders/other/bc412_decoder.hpp"
 #include "../decoders/other/channel_code_decoder.hpp"
 #include "../decoders/other/code32_decoder.hpp"
@@ -278,6 +279,15 @@ barcode_engine_t *barcode_engine_create(void) {
             std::make_unique<barcode::Batch9PostalDecoder>(BARCODE_FORMAT_SWISS_POST));
         engine->decoders.push_back(
             std::make_unique<barcode::Batch9PostalDecoder>(BARCODE_FORMAT_CHINA_POST));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_PLESSEY));
+        engine->decoders.push_back(std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_DAFT));
+        engine->decoders.push_back(std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_DPD));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_ISBN_13));
+        engine->decoders.push_back(std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_ISSN));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_JAN_13));
     }
     return engine;
 }
@@ -403,6 +413,12 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_SWISS_POST,
         BARCODE_FORMAT_CHINA_POST,
         BARCODE_FORMAT_TELEPEN_NUMERIC,
+        BARCODE_FORMAT_PLESSEY,
+        BARCODE_FORMAT_DAFT,
+        BARCODE_FORMAT_DPD,
+        BARCODE_FORMAT_ISBN_13,
+        BARCODE_FORMAT_ISSN,
+        BARCODE_FORMAT_JAN_13,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {
