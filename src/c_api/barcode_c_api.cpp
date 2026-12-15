@@ -221,8 +221,10 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::PharmacodeTwoTrackDecoder>());
         engine->decoders.push_back(std::make_unique<barcode::Gs1128Decoder>());
         engine->decoders.push_back(std::make_unique<barcode::Itf14Decoder>());
-        engine->decoders.push_back(std::make_unique<barcode::EanAddonDecoder>(BARCODE_FORMAT_EAN_2));
-        engine->decoders.push_back(std::make_unique<barcode::EanAddonDecoder>(BARCODE_FORMAT_EAN_5));
+        engine->decoders.push_back(
+            std::make_unique<barcode::EanAddonDecoder>(BARCODE_FORMAT_EAN_2));
+        engine->decoders.push_back(
+            std::make_unique<barcode::EanAddonDecoder>(BARCODE_FORMAT_EAN_5));
         engine->decoders.push_back(
             std::make_unique<barcode::ItfVariantDecoder>(BARCODE_FORMAT_ITF_6));
         engine->decoders.push_back(
