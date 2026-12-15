@@ -82,6 +82,9 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     }
 
     for (size_t start_idx = first_bar; start_idx + 21 <= runs.size(); start_idx += 2) {
+        if (start_idx > first_bar && runs[start_idx - 1] < runs[start_idx + 1] * 3) {
+            continue;
+        }
         if (!is_std2of5_start(&runs[start_idx])) {
             continue;
         }
@@ -91,7 +94,8 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         bool found_stop = false;
 
         while (pos + 5 <= runs.size()) {
-            if (is_std2of5_stop(&runs[pos])) {
+            if (!text.empty() && is_std2of5_stop(&runs[pos]) &&
+                (pos + 5 == runs.size() || runs[pos + 5] >= runs[pos + 1] * 3)) {
                 found_stop = true;
                 break;
             }

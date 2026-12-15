@@ -92,6 +92,9 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     }
 
     for (size_t start_idx = first_bar; start_idx + 17 <= runs.size(); start_idx += 2) {
+        if (start_idx > first_bar && runs[start_idx - 1] < runs[start_idx] * 3) {
+            continue;
+        }
         if (!is_itf_start(&runs[start_idx])) {
             continue;
         }
