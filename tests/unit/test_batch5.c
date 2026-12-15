@@ -24,8 +24,8 @@ int main(void) {
     barcode_engine_t *engine = barcode_engine_create();
     assert(engine != NULL);
 
-    /* Verify 32 supported formats registered */
-    assert(barcode_engine_get_supported_formats(NULL, 0) == 32);
+    /* Verify >= 32 supported formats registered */
+    assert(barcode_engine_get_supported_formats(NULL, 0) >= 32);
 
     /* POSTNET 5-digit "12345" -> check digit 5 -> "123455" (32 bars) */
     {

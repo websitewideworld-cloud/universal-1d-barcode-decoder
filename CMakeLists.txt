@@ -44,6 +44,16 @@ add_library(universal_1d_barcode_decoder
     src/decoders/postal/rm4scc_decoder.cpp
     src/decoders/postal/kix_decoder.cpp
     src/decoders/postal/auspost_decoder.cpp
+    src/decoders/postal/imb_decoder.cpp
+    src/decoders/postal/japanpost_decoder.cpp
+    src/decoders/postal/mailmark_decoder.cpp
+    src/decoders/postal/cepnet_decoder.cpp
+    src/decoders/postal/korea_post_decoder.cpp
+    src/decoders/common/databar_expanded_decoder.cpp
+    src/decoders/common/databar_stacked_decoder.cpp
+    src/decoders/pharmacode/pharmacode_two_track_decoder.cpp
+    src/decoders/common/gs1_128_decoder.cpp
+    src/decoders/code2of5/itf14_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -125,4 +135,8 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_batch5 tests/unit/test_batch5.c)
     target_link_libraries(test_batch5 PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_batch5 COMMAND test_batch5)
+
+    add_executable(test_batch6 tests/unit/test_batch6.c)
+    target_link_libraries(test_batch6 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_batch6 COMMAND test_batch6)
 endif()

@@ -3,6 +3,7 @@
 #include "../decoders/code11/code11_decoder.hpp"
 #include "../decoders/code2of5/datalogic_2of5_decoder.hpp"
 #include "../decoders/code2of5/iata_2of5_decoder.hpp"
+#include "../decoders/code2of5/itf14_decoder.hpp"
 #include "../decoders/code2of5/itf_decoder.hpp"
 #include "../decoders/code2of5/matrix_2of5_decoder.hpp"
 #include "../decoders/code2of5/standard_2of5_decoder.hpp"
@@ -10,10 +11,13 @@
 #include "../decoders/common/code128_decoder.hpp"
 #include "../decoders/common/code39_decoder.hpp"
 #include "../decoders/common/code93_decoder.hpp"
+#include "../decoders/common/databar_expanded_decoder.hpp"
 #include "../decoders/common/databar_limited_decoder.hpp"
 #include "../decoders/common/databar_omni_decoder.hpp"
+#include "../decoders/common/databar_stacked_decoder.hpp"
 #include "../decoders/common/decoder_interface.hpp"
 #include "../decoders/common/ean_upc_decoder.hpp"
+#include "../decoders/common/gs1_128_decoder.hpp"
 #include "../decoders/common/telepen_decoder.hpp"
 #include "../decoders/msi/msi_decoder.hpp"
 #include "../decoders/msi/uk_plessey_decoder.hpp"
@@ -24,9 +28,15 @@
 #include "../decoders/other/flattermarken_decoder.hpp"
 #include "../decoders/other/pzn_decoder.hpp"
 #include "../decoders/pharmacode/pharmacode_one_track_decoder.hpp"
+#include "../decoders/pharmacode/pharmacode_two_track_decoder.hpp"
 #include "../decoders/postal/auspost_decoder.hpp"
+#include "../decoders/postal/cepnet_decoder.hpp"
 #include "../decoders/postal/fim_decoder.hpp"
+#include "../decoders/postal/imb_decoder.hpp"
+#include "../decoders/postal/japanpost_decoder.hpp"
 #include "../decoders/postal/kix_decoder.hpp"
+#include "../decoders/postal/korea_post_decoder.hpp"
+#include "../decoders/postal/mailmark_decoder.hpp"
 #include "../decoders/postal/planet_decoder.hpp"
 #include "../decoders/postal/postnet_decoder.hpp"
 #include "../decoders/postal/rm4scc_decoder.hpp"
@@ -196,6 +206,16 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::Rm4sccDecoder>());
         engine->decoders.push_back(std::make_unique<barcode::KixDecoder>());
         engine->decoders.push_back(std::make_unique<barcode::AusPostDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::ImbDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::JapanPostDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::MailmarkDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::CepNetDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::KoreaPostDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::DataBarExpandedDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::DataBarStackedDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::PharmacodeTwoTrackDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Gs1128Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Itf14Decoder>());
     }
     return engine;
 }
@@ -281,6 +301,16 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_ROYAL_MAIL_RM4SCC,
         BARCODE_FORMAT_DUTCH_POST_KIX,
         BARCODE_FORMAT_AUSTRALIA_POST_STANDARD,
+        BARCODE_FORMAT_USPS_INTELLIGENT_MAIL,
+        BARCODE_FORMAT_JAPAN_POST,
+        BARCODE_FORMAT_ROYAL_MAIL_MAILMARK,
+        BARCODE_FORMAT_BRAZILIAN_CEPNET,
+        BARCODE_FORMAT_KOREA_POST,
+        BARCODE_FORMAT_GS1_DATABAR_EXPANDED,
+        BARCODE_FORMAT_GS1_DATABAR_STACKED,
+        BARCODE_FORMAT_PHARMACODE_TWO_TRACK,
+        BARCODE_FORMAT_GS1_128,
+        BARCODE_FORMAT_ITF_14,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {
