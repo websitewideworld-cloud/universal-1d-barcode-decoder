@@ -32,10 +32,14 @@ except ImportError:
 
 try:
     from reportlab.graphics.barcode import createBarcodeDrawing  # type: ignore
-    from reportlab.graphics import renderPM  # type: ignore
+    from reportlab.graphics.shapes import Rect, Group  # type: ignore
+    from PIL import Image, ImageDraw  # type: ignore
 except ImportError:
     createBarcodeDrawing = None
-    renderPM = None
+    Rect = None
+    Group = None
+    Image = None
+    ImageDraw = None
 
 ROOT = Path(__file__).resolve().parents[2]
 TYPES_H = ROOT / "include" / "barcode" / "barcode_types.h"
@@ -122,13 +126,31 @@ REPORTLAB_GENERATORS: dict[str, tuple[str, list[str]]] = {
 }
 
 
+def _draw_rl_node(node: object, draw: object, scale: float, height: int) -> None:
+    if Group is not None and isinstance(node, Group):
+        for child in node.contents:
+            _draw_rl_node(child, draw, scale, height)
+    elif Rect is not None and isinstance(node, Rect):
+        if node.fillColor is not None:
+            x0 = int(round(node.x * scale))
+            x1 = int(round((node.x + node.width) * scale))
+            y0 = int(round(height - (node.y + node.height) * scale))
+            y1 = int(round(height - node.y * scale))
+            draw.rectangle([x0, y0, x1, y1], fill=0)  # type: ignore[attr-defined]
+
+
 def generate_reportlab_gray(rl_name: str, payload: str) -> Optional[tuple[bytes, int, int]]:
-    if createBarcodeDrawing is None or renderPM is None or np is None:
+    if createBarcodeDrawing is None or Image is None or ImageDraw is None or np is None:
         return None
     d = createBarcodeDrawing(rl_name, value=payload, barHeight=60, quiet=True)
-    pil_img = renderPM.drawToPIL(d).convert("L")
-    arr = np.asarray(pil_img, dtype=np.uint8)
-    h, w = arr.shape
+    scale = 2.0
+    w = max(1, int(round(d.width * scale)))
+    h = max(1, int(round(d.height * scale)))
+    img = Image.new("L", (w, h), 255)
+    draw = ImageDraw.Draw(img)
+    for item in d.contents:
+        _draw_rl_node(item, draw, scale, h)
+    arr = np.asarray(img, dtype=np.uint8)
     return arr.tobytes(), w, h
 
 
