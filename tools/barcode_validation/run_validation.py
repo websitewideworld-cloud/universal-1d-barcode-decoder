@@ -9,6 +9,7 @@ machine-readable JSON + Markdown validation reports.
 from __future__ import annotations
 
 import argparse
+import base64
 import ctypes
 import json
 import os
@@ -33,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TYPES_H = ROOT / "include" / "barcode" / "barcode_types.h"
 RESULTS_JSON = ROOT / "tools" / "barcode_validation" / "results" / "latest_results.json"
 REPORT_MD = ROOT / "docs" / "COMPLETE_DECODER_VALIDATION_REPORT.md"
+FLUTTER_FIXTURES = ROOT / "tools" / "flutter_barcode_test_app" / "assets" / "validation_fixtures.json"
 
 
 @dataclass
@@ -258,6 +260,29 @@ def run_validation(lib_path: Optional[Path]) -> int:
 
     if lib is not None and engine:
         lib.barcode_engine_destroy(engine)
+
+    # Export compact grayscale fixtures for Flutter FFI validation
+    if zxingcpp is not None and np is not None:
+        fixtures = []
+        for name, cid in formats:
+            gen_info = ZXING_GENERATORS.get(name)
+            if gen_info is None:
+                continue
+            zfmt_name, payloads = gen_info
+            for p in payloads[:1]:
+                gen = generate_zxing_gray(zfmt_name, p)
+                if gen is not None:
+                    gbytes, w, h = gen
+                    fixtures.append({
+                        "name": name,
+                        "c_api_id": cid,
+                        "expected": p,
+                        "width": w,
+                        "height": h,
+                        "gray_b64": base64.b64encode(gbytes).decode("ascii"),
+                    })
+        FLUTTER_FIXTURES.parent.mkdir(parents=True, exist_ok=True)
+        FLUTTER_FIXTURES.write_text(json.dumps(fixtures), encoding="utf-8")
 
     RESULTS_JSON.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_JSON.write_text(json.dumps([asdict(r) for r in results], indent=2), encoding="utf-8")

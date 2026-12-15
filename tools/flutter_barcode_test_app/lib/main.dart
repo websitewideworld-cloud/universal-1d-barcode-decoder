@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'ffi/barcode_ffi.dart';
 
 void main() {
@@ -47,7 +49,7 @@ class _DashboardPageState extends State<DashboardPage> {
   int _failed = 0;
   final List<String> _log = [];
 
-  void _runAutomatedValidation() {
+  Future<void> _runAutomatedValidation() async {
     if (_engine == null || _running) return;
     setState(() {
       _running = true;
@@ -58,37 +60,37 @@ class _DashboardPageState extends State<DashboardPage> {
     final count = _engine!.supportedFormatCount;
     _log.add('Discovered $count registered C API formats via public C API.');
 
-    // Real FFI decode test: Patch Code 1 grayscale image
-    const widths = [10, 1, 1, 3, 1, 3, 1, 1, 1, 1, 1, 1, 10];
-    const scale = 2;
-    const height = 32;
-    final row = <int>[];
-    for (var i = 0; i < widths.length; i++) {
-      final val = (i % 2 == 1) ? 0 : 255;
-      for (var k = 0; k < widths[i] * scale; k++) {
-        row.add(val);
+    final raw = await rootBundle.loadString('assets/validation_fixtures.json');
+    final List<dynamic> fixtures = jsonDecode(raw) as List<dynamic>;
+    var passed = 0;
+    var failed = 0;
+    for (final item in fixtures) {
+      final f = item as Map<String, dynamic>;
+      final name = f['name'] as String;
+      final cid = f['c_api_id'] as int;
+      final expected = f['expected'] as String;
+      final w = f['width'] as int;
+      final h = f['height'] as int;
+      final gray = base64Decode(f['gray_b64'] as String);
+      final sw = Stopwatch()..start();
+      final results = _engine!.decodeGray(gray, w, h, w);
+      sw.stop();
+      final matched = results.any((r) => r.format == cid && r.text == expected);
+      if (matched) {
+        passed++;
+        _log.add('PASS: $name -> "$expected" (${sw.elapsedMilliseconds}ms)');
+      } else {
+        failed++;
+        final got = results.isEmpty
+            ? 'none'
+            : results.map((r) => '${r.format}:"${r.text}"').join(', ');
+        _log.add('FAIL: $name expected "$expected" (fmt=$cid), got $got');
       }
-    }
-    final width = row.length;
-    final gray = Uint8List(width * height);
-    for (var y = 0; y < height; y++) {
-      gray.setRange(y * width, (y + 1) * width, row);
-    }
-
-    final sw = Stopwatch()..start();
-    final results = _engine!.decodeGray(gray, width, height, width);
-    sw.stop();
-    if (results.isNotEmpty) {
-      _passed = 1;
-      _log.add(
-        'PASS: Patch Code 1 -> "${results.first.text}" (fmt=${results.first.format}, ${sw.elapsedMilliseconds}ms)',
-      );
-    } else {
-      _failed = 1;
-      _log.add('FAIL: Patch Code 1 returned 0 results (${sw.elapsedMilliseconds}ms)');
     }
 
     setState(() {
+      _passed = passed;
+      _failed = failed;
       _running = false;
     });
   }

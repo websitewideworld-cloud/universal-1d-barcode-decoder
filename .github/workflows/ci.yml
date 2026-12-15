@@ -22,13 +22,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure CMake
-        run: cmake -B build -DBARCODE_BUILD_EXAMPLES=ON -DBARCODE_BUILD_TESTS=ON
+        run: cmake -B build -DBARCODE_BUILD_EXAMPLES=ON -DBARCODE_BUILD_TESTS=ON -DBARCODE_BUILD_SHARED=ON
 
       - name: Build
         run: cmake --build build --config Release
 
       - name: Run CTest
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Run Automated C API Validation
+        run: |
+          python -m pip install --quiet zxing-cpp numpy
+          python tools/barcode_validation/run_validation.py --all
 
       - name: Upload test logs on failure
         if: failure()
