@@ -79,7 +79,8 @@ bool is_itf_stop(const int32_t *runs) {
     if (runs[0] <= 0 || runs[1] <= 0 || runs[2] <= 0) {
         return false;
     }
-    return runs[0] > runs[1] && runs[0] > runs[2] && std::max(runs[1], runs[2]) <= std::min(runs[1], runs[2]) * 2;
+    return runs[0] > runs[1] && runs[0] > runs[2] &&
+           std::max(runs[1], runs[2]) <= std::min(runs[1], runs[2]) * 2;
 }
 
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
@@ -100,14 +101,16 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         bool found_stop = false;
 
         while (pos + 3 <= runs.size()) {
-            if (is_itf_stop(&runs[pos])) {
+            if (text.size() >= 2 && is_itf_stop(&runs[pos]) &&
+                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos + 1] * 3)) {
                 found_stop = true;
                 break;
             }
             if (pos + 10 > runs.size()) {
                 break;
             }
-            int32_t bars[5] = {runs[pos], runs[pos + 2], runs[pos + 4], runs[pos + 6], runs[pos + 8]};
+            int32_t bars[5] = {runs[pos], runs[pos + 2], runs[pos + 4], runs[pos + 6],
+                               runs[pos + 8]};
             int32_t spaces[5] = {runs[pos + 1], runs[pos + 3], runs[pos + 5], runs[pos + 7],
                                  runs[pos + 9]};
             int d1 = match_2of5_digit(bars);

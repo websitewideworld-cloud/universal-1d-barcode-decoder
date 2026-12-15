@@ -8,8 +8,8 @@
  * Stop(47), TermBar(1) */
 static void render_code93_a1(uint8_t *buf, int32_t width, int32_t height, int32_t scale,
                              int reverse) {
-    const int widths[] = {10, 1, 1, 1, 1, 4, 1, 2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 3, 1, 1, 1, 1,
-                          2,  3, 1, 2, 1, 3, 1, 1, 1, 1, 1, 1, 4, 1, 1, 10};
+    const int widths[] = {10, 1, 1, 1, 1, 4, 1, 2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 3, 1,
+                          1,  1, 1, 2, 3, 1, 2, 1, 3, 1, 1, 1, 1, 1, 1, 4, 1, 1, 10};
     const int n = (int)(sizeof(widths) / sizeof(widths[0]));
     memset(buf, 255, (size_t)(width * height));
 
