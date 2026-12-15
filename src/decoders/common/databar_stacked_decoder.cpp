@@ -21,9 +21,9 @@ bool DataBarStackedDecoder::decode_image(const GrayImageView &view,
     extract_run_lengths(view.row(view.height / 4), view.width, top_runs, top_bar);
     extract_run_lengths(view.row(3 * view.height / 4), view.width, bot_runs, bot_bar);
 
-    // Stacked DataBar has 2 rows of 25-26 runs each
+    // Stacked DataBar has 2 distinct rows of 25-26 runs each
     if (top_runs.size() < 24 || top_runs.size() > 27 || bot_runs.size() < 24 ||
-        bot_runs.size() > 27) {
+        bot_runs.size() > 27 || top_runs == bot_runs) {
         return false;
     }
 
