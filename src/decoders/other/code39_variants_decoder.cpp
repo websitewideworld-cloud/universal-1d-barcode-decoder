@@ -85,7 +85,42 @@ bool Code39VariantDecoder::decode_scanline(const std::vector<int32_t> &runs, boo
             tmp.text.find('/') == std::string::npos && tmp.text.find('+') == std::string::npos) {
             return false;
         }
-        out_symbol.text = tmp.text;
+        std::string decoded;
+        decoded.reserve(tmp.text.size());
+        for (size_t i = 0; i < tmp.text.size(); ++i) {
+            char c = tmp.text[i];
+            if ((c == '+' || c == '$' || c == '/' || c == '%') && i + 1 < tmp.text.size()) {
+                char n = tmp.text[++i];
+                if (c == '+' && n >= 'A' && n <= 'Z') {
+                    decoded.push_back(static_cast<char>('a' + (n - 'A')));
+                } else if (c == '$' && n >= 'A' && n <= 'Z') {
+                    decoded.push_back(static_cast<char>(1 + (n - 'A')));
+                } else if (c == '/' && n >= 'A' && n <= 'O') {
+                    decoded.push_back(static_cast<char>('!' + (n - 'A')));
+                } else if (c == '/' && n == 'Z') {
+                    decoded.push_back(':');
+                } else if (c == '%' && n >= 'A' && n <= 'E') {
+                    decoded.push_back(static_cast<char>(27 + (n - 'A')));
+                } else if (c == '%' && n >= 'F' && n <= 'J') {
+                    decoded.push_back(";<=>?"[n - 'F']);
+                } else if (c == '%' && n >= 'K' && n <= 'O') {
+                    decoded.push_back("[\\]^_"[n - 'K']);
+                } else if (c == '%' && n >= 'P' && n <= 'S') {
+                    decoded.push_back("{|}~"[n - 'P']);
+                } else if (c == '%' && n == 'U') {
+                    decoded.push_back('\0');
+                } else if (c == '%' && n == 'V') {
+                    decoded.push_back('@');
+                } else if (c == '%' && n == 'W') {
+                    decoded.push_back('`');
+                } else {
+                    return false;
+                }
+            } else {
+                decoded.push_back(c);
+            }
+        }
+        out_symbol.text = decoded;
     } else {
         return false;
     }

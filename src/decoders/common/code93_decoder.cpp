@@ -125,7 +125,35 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         const size_t data_len = codes.size() - 2;
         for (size_t i = 0; i < data_len; ++i) {
             int c = codes[i];
-            if (c < 43) {
+            if (c >= 43 && c <= 46 && i + 1 < data_len) {
+                int next = codes[++i];
+                if (next < 43) {
+                    char n = kCode93Alphabet[next];
+                    if (c == 46 && n >= 'A' && n <= 'Z') {
+                        text.push_back(static_cast<char>('a' + (n - 'A')));
+                    } else if (c == 43 && n >= 'A' && n <= 'Z') {
+                        text.push_back(static_cast<char>(1 + (n - 'A')));
+                    } else if (c == 45 && n >= 'A' && n <= 'O') {
+                        text.push_back(static_cast<char>('!' + (n - 'A')));
+                    } else if (c == 45 && n == 'Z') {
+                        text.push_back(':');
+                    } else if (c == 44 && n >= 'A' && n <= 'E') {
+                        text.push_back(static_cast<char>(27 + (n - 'A')));
+                    } else if (c == 44 && n >= 'F' && n <= 'J') {
+                        text.push_back(";<=>?"[n - 'F']);
+                    } else if (c == 44 && n >= 'K' && n <= 'O') {
+                        text.push_back("[\\]^_"[n - 'K']);
+                    } else if (c == 44 && n >= 'P' && n <= 'S') {
+                        text.push_back("{|}~"[n - 'P']);
+                    } else if (c == 44 && n == 'V') {
+                        text.push_back('@');
+                    } else if (c == 44 && n == 'W') {
+                        text.push_back('`');
+                    } else {
+                        text.push_back(n);
+                    }
+                }
+            } else if (c < 43) {
                 text.push_back(kCode93Alphabet[c]);
             }
         }

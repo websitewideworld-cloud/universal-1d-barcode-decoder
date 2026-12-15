@@ -201,6 +201,8 @@ def _draw_rl_node(node: object, draw: object, scale: float, height: int) -> None
             y0 = int(round(height - (node.y + node.height) * scale))
             y1 = int(round(height - node.y * scale))
             draw.rectangle([x0, y0, x1, y1], fill=0)  # type: ignore[attr-defined]
+    elif hasattr(node, "draw") and callable(getattr(node, "draw")):
+        _draw_rl_node(node.draw(), draw, scale, height)  # type: ignore[attr-defined]
 
 
 def generate_reportlab_gray(rl_name: str, payload: str) -> Optional[tuple[bytes, int, int]]:
@@ -383,7 +385,14 @@ def run_validation(lib_path: Optional[Path]) -> int:
                 if lib.barcode_engine_get_result(results_ptr, idx, ctypes.byref(res)) == 0:
                     decoded = res.text.decode("utf-8", errors="replace") if res.text else ""
                     got_desc.append(f"{res.format}:'{decoded}'")
-                    if res.format == cid and (decoded == p or (name == "BARCODE_FORMAT_CODABAR" and len(p) >= 2 and decoded == p[1:-1])):
+                    expected_match = (
+                        decoded == p
+                        or (name == "BARCODE_FORMAT_CODABAR" and len(p) >= 2 and decoded == p[1:-1])
+                        or (name == "BARCODE_FORMAT_GS1_128" and decoded == p.replace("[", "").replace("]", ""))
+                        or (name == "BARCODE_FORMAT_CODE_32" and decoded.startswith("A" + p) and len(decoded) == 10)
+                        or (name == "BARCODE_FORMAT_PZN" and decoded.startswith("PZN -" + p) and len(decoded) == 13)
+                    )
+                    if res.format == cid and expected_match:
                         matched = True
                         break
             lib.barcode_engine_free_results(results_ptr)

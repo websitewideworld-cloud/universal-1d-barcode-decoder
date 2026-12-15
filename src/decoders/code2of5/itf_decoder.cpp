@@ -105,7 +105,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
 
         while (pos + 3 <= runs.size()) {
             if (text.size() >= 2 && is_itf_stop(&runs[pos]) &&
-                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos + 1] * 3)) {
+                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos + 1] * 5)) {
                 found_stop = true;
                 break;
             }
