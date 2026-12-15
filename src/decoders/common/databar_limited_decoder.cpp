@@ -20,10 +20,18 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         return false;
     }
 
-    // Left guard: 1, 1; Right guard: 1, 1 (or 1, 1, 1, 1)
+    // Left guard: 1, 1; Right guard: 1, 1
     if (runs[first_bar] <= 0 || runs[first_bar + 1] <= 0 ||
-        std::max(runs[first_bar], runs[first_bar + 1]) >
-            std::min(runs[first_bar], runs[first_bar + 1]) * 2) {
+        std::max(runs[first_bar], runs[first_bar + 1]) * 2 >
+            std::min(runs[first_bar], runs[first_bar + 1]) * 3) {
+        return false;
+    }
+    if (runs[first_bar + 48] <= 0 || runs[first_bar + 49] <= 0 ||
+        std::max(runs[first_bar + 48], runs[first_bar + 49]) * 2 >
+            std::min(runs[first_bar + 48], runs[first_bar + 49]) * 3) {
+        return false;
+    }
+    if (runs.size() == first_bar + 51 && runs.back() < runs[first_bar] * 3) {
         return false;
     }
 

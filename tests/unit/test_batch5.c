@@ -32,10 +32,10 @@ int main(void) {
     {
         /* 1=00011, 2=00101, 3=00110, 4=01001, 5=01010, 5=01010 */
         const char *bars = "FTTTFFTTFTFTTFFTTFTFTFTFTFTFTFTF";
-        uint8_t img[140 * 24];
-        render_postal(img, 140, 24, bars);
+        uint8_t img[140 * 30];
+        render_postal(img, 140, 30, bars);
         barcode_result_list_t *results = NULL;
-        assert(barcode_engine_decode_gray(engine, img, 140, 24, 140, &results) ==
+        assert(barcode_engine_decode_gray(engine, img, 140, 30, 140, &results) ==
                BARCODE_STATUS_OK);
         if (barcode_engine_get_result_count(results) != 1) {
             size_t cnt = barcode_engine_get_result_count(results);
