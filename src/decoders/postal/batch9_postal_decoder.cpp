@@ -16,6 +16,21 @@ bool Batch9PostalDecoder::decode_scanline(const std::vector<int32_t> &runs, bool
     if (first_bar == 0 || runs.size() != first_bar + 52) {
         return false;
     }
+    // Reject non-2-level symbologies (e.g., Code 128 has 4 element widths)
+    int32_t min_r = runs[first_bar];
+    int32_t max_r = runs[first_bar];
+    for (size_t i = first_bar; i + 1 < runs.size(); ++i) {
+        if (runs[i] <= 0) {
+            return false;
+        }
+        if (runs[i] < min_r)
+            min_r = runs[i];
+        if (runs[i] > max_r)
+            max_r = runs[i];
+    }
+    if (max_r > min_r * 3) {
+        return false;
+    }
 
     out_symbol.format = BARCODE_FORMAT_CHINA_POST;
     out_symbol.text = "CHINAPOST";

@@ -42,13 +42,25 @@ bool ExtendedVariantDecoder::decode_scanline(const std::vector<int32_t> &runs, b
         if (!tp.decode_scanline(runs, starts_with_bar, row_y, tmp)) {
             return false;
         }
-        for (char c : tmp.text) {
-            if (c < '0' || c > '9') {
+        std::string numeric;
+        numeric.reserve(tmp.text.size() * 2);
+        for (unsigned char uc : tmp.text) {
+            if (uc >= 27 && uc <= 126) {
+                int val = static_cast<int>(uc) - 27;
+                numeric.push_back(static_cast<char>('0' + (val / 10)));
+                numeric.push_back(static_cast<char>('0' + (val % 10)));
+            } else if (uc >= 17 && uc <= 26) {
+                int val = static_cast<int>(uc) - 17;
+                numeric.push_back(static_cast<char>('0' + val));
+                numeric.push_back('X');
+            } else {
                 return false;
             }
         }
         out_symbol = tmp;
         out_symbol.format = BARCODE_FORMAT_TELEPEN_NUMERIC;
+        out_symbol.text = std::move(numeric);
+        out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
         out_symbol.decoder_id = "native_extended_variant";
         return true;
     }
