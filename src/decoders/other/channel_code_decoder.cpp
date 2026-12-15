@@ -17,7 +17,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     }
 
     int32_t unit = runs[1];
-    if (unit <= 0) {
+    if (unit <= 0 || runs.back() < unit * 3) {
         return false;
     }
     for (int i = 1; i <= 4; ++i) {
