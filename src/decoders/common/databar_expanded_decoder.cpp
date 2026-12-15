@@ -7,14 +7,14 @@
 
 namespace barcode {
 
-bool DataBarExpandedDecoder::decode_scanline(const std::vector<int32_t> &runs,
-                                             bool starts_with_bar,
-                                             int32_t row_y,
-                                             DecodedSymbol &out_symbol) const {
+bool DataBarExpandedDecoder::decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
+                                             int32_t row_y, DecodedSymbol &out_symbol) const {
     const size_t first_bar = starts_with_bar ? 0 : 1;
-    // LeftGuard(2) + >=3 segments * (8+5) + RightGuard(2)
-    if (first_bar == 0 || runs.size() < first_bar + 42 ||
-        (runs.size() - first_bar - 4) % 13 != 0) {
+    const size_t min_runs = first_bar + 42;
+    if (first_bar == 0 || runs.size() < min_runs) {
+        return false;
+    }
+    if ((runs.size() - first_bar - 4) % 13 != 0) {
         return false;
     }
 
