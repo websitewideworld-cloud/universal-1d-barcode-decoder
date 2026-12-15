@@ -30,6 +30,13 @@ try:
 except ImportError:
     np = None
 
+try:
+    from reportlab.graphics.barcode import createBarcodeDrawing  # type: ignore
+    from reportlab.graphics import renderPM  # type: ignore
+except ImportError:
+    createBarcodeDrawing = None
+    renderPM = None
+
 ROOT = Path(__file__).resolve().parents[2]
 TYPES_H = ROOT / "include" / "barcode" / "barcode_types.h"
 RESULTS_JSON = ROOT / "tools" / "barcode_validation" / "results" / "latest_results.json"
@@ -104,6 +111,27 @@ ZXING_GENERATORS: dict[str, tuple[str, list[str]]] = {
 }
 
 
+REPORTLAB_GENERATORS: dict[str, tuple[str, list[str]]] = {
+    "BARCODE_FORMAT_CODE_11": ("Code11", ["123456", "987654"]),
+    "BARCODE_FORMAT_CODE_39_EXTENDED": ("Extended39", ["Hello123", "Test-39"]),
+    "BARCODE_FORMAT_CODE_93_EXTENDED": ("Extended93", ["Hello93", "Test-93"]),
+    "BARCODE_FORMAT_MSI": ("MSI", ["1234567", "9876543"]),
+    "BARCODE_FORMAT_POSTNET": ("POSTNET", ["12345", "902101234"]),
+    "BARCODE_FORMAT_FIM": ("FIM", ["A", "C"]),
+    "BARCODE_FORMAT_EAN_5": ("EAN5", ["51295", "90000"]),
+}
+
+
+def generate_reportlab_gray(rl_name: str, payload: str) -> Optional[tuple[bytes, int, int]]:
+    if createBarcodeDrawing is None or renderPM is None or np is None:
+        return None
+    d = createBarcodeDrawing(rl_name, value=payload, barHeight=60, quiet=True)
+    pil_img = renderPM.drawToPIL(d).convert("L")
+    arr = np.asarray(pil_img, dtype=np.uint8)
+    h, w = arr.shape
+    return arr.tobytes(), w, h
+
+
 def generate_zxing_gray(fmt_name: str, payload: str) -> Optional[tuple[bytes, int, int]]:
     if zxingcpp is None or np is None:
         return None
@@ -174,7 +202,8 @@ def run_validation(lib_path: Optional[Path]) -> int:
     results: list[FormatResult] = []
     for name, cid in formats:
         gen_info = ZXING_GENERATORS.get(name)
-        if gen_info is None:
+        rl_info = REPORTLAB_GENERATORS.get(name)
+        if gen_info is None and rl_info is None:
             results.append(
                 FormatResult(
                     name=name,
@@ -192,7 +221,15 @@ def run_validation(lib_path: Optional[Path]) -> int:
             )
             continue
 
-        zfmt_name, payloads = gen_info
+        if gen_info is not None:
+            zfmt_name, payloads = gen_info
+            gen_label = f"zxing-cpp:{zfmt_name}"
+            gen_fn = lambda p, zn=zfmt_name: generate_zxing_gray(zn, p)
+        else:
+            rl_name, payloads = rl_info  # type: ignore[misc]
+            gen_label = f"reportlab:{rl_name}"
+            gen_fn = lambda p, rn=rl_name: generate_reportlab_gray(rn, p)
+
         if lib is None:
             results.append(
                 FormatResult(
@@ -200,7 +237,7 @@ def run_validation(lib_path: Optional[Path]) -> int:
                     c_api_id=cid,
                     decoder_exists=True,
                     generator_available=True,
-                    generator_name=f"zxing-cpp:{zfmt_name}",
+                    generator_name=gen_label,
                     image_tests=0,
                     passed=0,
                     failed=0,
@@ -216,7 +253,7 @@ def run_validation(lib_path: Optional[Path]) -> int:
         failed = 0
         t0 = time.perf_counter()
         for p in payloads:
-            gen = generate_zxing_gray(zfmt_name, p)
+            gen = gen_fn(p)
             if gen is None:
                 failed += 1
                 continue
@@ -252,7 +289,7 @@ def run_validation(lib_path: Optional[Path]) -> int:
                 c_api_id=cid,
                 decoder_exists=True,
                 generator_available=True,
-                generator_name=f"zxing-cpp:{zfmt_name}",
+                generator_name=gen_label,
                 image_tests=len(payloads),
                 passed=passed,
                 failed=failed,
