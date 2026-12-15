@@ -51,13 +51,11 @@ bool match_addon_guard(const int32_t *runs) {
 bool EanAddonDecoder::decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
                                       int32_t row_y, DecodedSymbol &out_symbol) const {
     const size_t first_bar = starts_with_bar ? 0 : 1;
-    if (first_bar == 0) {
-        return false;
-    }
 
     if (target_format_ == BARCODE_FORMAT_EAN_2) {
-        // Guard(3) + D1(4) + Sep(2) + D2(4) = 13 runs (+ trailing quiet zone)
-        if (runs.size() != first_bar + 14 || !match_addon_guard(&runs[first_bar])) {
+        // Guard(3) + D1(4) + Sep(2) + D2(4) = 13 runs (+ optional trailing quiet zone)
+        if ((runs.size() != first_bar + 13 && runs.size() != first_bar + 14) ||
+            !match_addon_guard(&runs[first_bar])) {
             return false;
         }
         int32_t l0 = match_4(&runs[first_bar + 3], kLPatterns);
@@ -85,8 +83,9 @@ bool EanAddonDecoder::decode_scanline(const std::vector<int32_t> &runs, bool sta
     }
 
     if (target_format_ == BARCODE_FORMAT_EAN_5) {
-        // Guard(3) + 5*4 + 4*2 = 31 runs (+ trailing quiet zone)
-        if (runs.size() != first_bar + 32 || !match_addon_guard(&runs[first_bar])) {
+        // Guard(3) + 5*4 + 4*2 = 31 runs (+ optional trailing quiet zone)
+        if ((runs.size() != first_bar + 31 && runs.size() != first_bar + 32) ||
+            !match_addon_guard(&runs[first_bar])) {
             return false;
         }
         std::string digits;

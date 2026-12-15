@@ -206,9 +206,9 @@ def _draw_rl_node(node: object, draw: object, scale: float, height: int) -> None
     elif Rect is not None and isinstance(node, Rect):
         if node.fillColor is not None:
             x0 = int(round(node.x * scale))
-            x1 = int(round((node.x + node.width) * scale))
+            x1 = max(x0, int(round((node.x + node.width) * scale)) - 1)
             y0 = int(round(height - (node.y + node.height) * scale))
-            y1 = int(round(height - node.y * scale))
+            y1 = max(y0, int(round(height - node.y * scale)) - 1)
             draw.rectangle([x0, y0, x1, y1], fill=0)  # type: ignore[attr-defined]
     elif hasattr(node, "draw") and callable(getattr(node, "draw")):
         _draw_rl_node(node.draw(), draw, scale, height)  # type: ignore[attr-defined]
@@ -218,7 +218,7 @@ def generate_reportlab_gray(rl_name: str, payload: str) -> Optional[tuple[bytes,
     if createBarcodeDrawing is None or Image is None or ImageDraw is None or np is None:
         return None
     d = createBarcodeDrawing(rl_name, value=payload, barHeight=60, quiet=True)
-    scale = 2.0
+    scale = 6.0
     w = max(1, int(round(d.width * scale)))
     h = max(1, int(round(d.height * scale)))
     img = Image.new("L", (w, h), 255)

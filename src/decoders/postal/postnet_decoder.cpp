@@ -2,6 +2,7 @@
 
 #include "../../detection/postal_sampler.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -36,7 +37,40 @@ int match_postnet_digit(const BarState *bars) {
 } // namespace
 
 bool PostnetDecoder::decode_image(const GrayImageView &view, DecodedSymbol &out_symbol) const {
-    auto bars = sample_postal_bars(view);
+    if (!view.is_valid() || view.height < 6 || view.width < 10) {
+        return false;
+    }
+    int32_t min_y = view.height;
+    int32_t max_y = -1;
+    for (int32_t y = 0; y < view.height; ++y) {
+        const uint8_t *row = view.row(y);
+        for (int32_t x = 0; x < view.width; ++x) {
+            if (row[x] < 128) {
+                min_y = std::min(min_y, y);
+                max_y = std::max(max_y, y);
+            }
+        }
+    }
+    if (max_y <= min_y + 2) {
+        return false;
+    }
+    const int32_t top_y = min_y + (max_y - min_y + 1) / 6;
+    const int32_t bot_y = max_y - 1;
+    const uint8_t *bot_row = view.row(bot_y);
+    std::vector<BarState> bars;
+    int32_t x = 0;
+    while (x < view.width) {
+        if (bot_row[x] >= 128) {
+            ++x;
+            continue;
+        }
+        int32_t bar_start = x;
+        while (x < view.width && bot_row[x] < 128) {
+            ++x;
+        }
+        int32_t cx = (bar_start + x - 1) / 2;
+        bars.push_back((view.row(top_y)[cx] < 128) ? BarState::Full : BarState::Descender);
+    }
     if (bars.size() != 32 && bars.size() != 52 && bars.size() != 62) {
         return false;
     }
