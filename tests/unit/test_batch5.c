@@ -31,7 +31,14 @@ int main(void) {
     /* POSTNET 5-digit "12345" -> check digit 5 -> "123455" (32 bars) */
     {
         /* 1=00011, 2=00101, 3=00110, 4=01001, 5=01010, 5=01010 */
-        const char *bars = "FTTTFFTTFTFTTFFTTFTFTFTFTFTFTFTF";
+        const char *bars = "F"
+                           "TTTFF"
+                           "TTFTF"
+                           "TTFFT"
+                           "TFTTF"
+                           "TFTFT"
+                           "TFTFT"
+                           "F";
         uint8_t img[140 * 30];
         render_postal(img, 140, 30, bars);
         barcode_result_list_t *results = NULL;
