@@ -303,6 +303,9 @@ def run_validation(lib_path: Optional[Path]) -> int:
             f"{r.generator_name if r.generator_available else 'No'} | {r.image_tests} | {r.passed} | {r.failed} | {r.final_status} |"
         )
     REPORT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    for r in results:
+        if r.failed > 0 or r.passed > 0:
+            print(f"[{r.final_status}] {r.name}: passed={r.passed} failed={r.failed} {r.notes}")
     print(f"Validated {len(results)} formats -> {RESULTS_JSON} and {REPORT_MD}")
     return 1 if any(r.failed > 0 for r in results) else 0
 
