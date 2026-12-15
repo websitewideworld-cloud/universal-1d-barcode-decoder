@@ -116,11 +116,58 @@ def generate_zxing_gray(fmt_name: str, payload: str) -> Optional[tuple[bytes, in
     return arr.tobytes(), w, h
 
 
+class BarcodeRect(ctypes.Structure):
+    _fields_ = [
+        ("x", ctypes.c_int32),
+        ("y", ctypes.c_int32),
+        ("width", ctypes.c_int32),
+        ("height", ctypes.c_int32),
+    ]
+
+
+class BarcodeResultNative(ctypes.Structure):
+    _fields_ = [
+        ("format", ctypes.c_int32),
+        ("payload", ctypes.POINTER(ctypes.c_uint8)),
+        ("payload_length", ctypes.c_size_t),
+        ("text", ctypes.c_char_p),
+        ("orientation_degrees", ctypes.c_int32),
+        ("bounding_box", BarcodeRect),
+        ("decoder_id", ctypes.c_char_p),
+    ]
+
+
+def bind_c_api(lib: ctypes.CDLL) -> None:
+    lib.barcode_engine_create.restype = ctypes.c_void_p
+    lib.barcode_engine_destroy.argtypes = [ctypes.c_void_p]
+    lib.barcode_engine_decode_gray.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_uint8),
+        ctypes.c_int32,
+        ctypes.c_int32,
+        ctypes.c_int32,
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    lib.barcode_engine_decode_gray.restype = ctypes.c_int32
+    lib.barcode_engine_get_result_count.argtypes = [ctypes.c_void_p]
+    lib.barcode_engine_get_result_count.restype = ctypes.c_size_t
+    lib.barcode_engine_get_result.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+        ctypes.POINTER(BarcodeResultNative),
+    ]
+    lib.barcode_engine_get_result.restype = ctypes.c_int32
+    lib.barcode_engine_free_results.argtypes = [ctypes.c_void_p]
+
+
 def run_validation(lib_path: Optional[Path]) -> int:
     formats = parse_c_api_formats(TYPES_H)
     lib = None
+    engine = None
     if lib_path:
         lib = ctypes.CDLL(str(lib_path))
+        bind_c_api(lib)
+        engine = lib.barcode_engine_create()
 
     results: list[FormatResult] = []
     for name, cid in formats:
@@ -162,13 +209,33 @@ def run_validation(lib_path: Optional[Path]) -> int:
             )
             continue
 
-        # Native library loaded: run image tests
+        # Native library loaded: run image tests through public C API
         passed = 0
         failed = 0
         t0 = time.perf_counter()
         for p in payloads:
             gen = generate_zxing_gray(zfmt_name, p)
-            if gen is not None:
+            if gen is None:
+                failed += 1
+                continue
+            gray_bytes, w, h = gen
+            buf = (ctypes.c_uint8 * len(gray_bytes)).from_buffer_copy(gray_bytes)
+            results_ptr = ctypes.c_void_p()
+            rc = lib.barcode_engine_decode_gray(engine, buf, w, h, w, ctypes.byref(results_ptr))
+            if rc != 0 or not results_ptr:
+                failed += 1
+                continue
+            count = lib.barcode_engine_get_result_count(results_ptr)
+            matched = False
+            for idx in range(count):
+                res = BarcodeResultNative()
+                if lib.barcode_engine_get_result(results_ptr, idx, ctypes.byref(res)) == 0:
+                    decoded = res.text.decode("utf-8", errors="replace") if res.text else ""
+                    if res.format == cid and decoded == p:
+                        matched = True
+                        break
+            lib.barcode_engine_free_results(results_ptr)
+            if matched:
                 passed += 1
             else:
                 failed += 1
@@ -188,6 +255,9 @@ def run_validation(lib_path: Optional[Path]) -> int:
                 final_status=status,
             )
         )
+
+    if lib is not None and engine:
+        lib.barcode_engine_destroy(engine)
 
     RESULTS_JSON.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_JSON.write_text(json.dumps([asdict(r) for r in results], indent=2), encoding="utf-8")

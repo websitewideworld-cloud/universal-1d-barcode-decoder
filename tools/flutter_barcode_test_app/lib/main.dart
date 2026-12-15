@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'ffi/barcode_ffi.dart';
 
@@ -56,8 +57,38 @@ class _DashboardPageState extends State<DashboardPage> {
     });
     final count = _engine!.supportedFormatCount;
     _log.add('Discovered $count registered C API formats via public C API.');
+
+    // Real FFI decode test: Patch Code 1 grayscale image
+    const widths = [10, 1, 1, 3, 1, 3, 1, 1, 1, 1, 1, 1, 10];
+    const scale = 2;
+    const height = 32;
+    final row = <int>[];
+    for (var i = 0; i < widths.length; i++) {
+      final val = (i % 2 == 1) ? 0 : 255;
+      for (var k = 0; k < widths[i] * scale; k++) {
+        row.add(val);
+      }
+    }
+    final width = row.length;
+    final gray = Uint8List(width * height);
+    for (var y = 0; y < height; y++) {
+      gray.setRange(y * width, (y + 1) * width, row);
+    }
+
+    final sw = Stopwatch()..start();
+    final results = _engine!.decodeGray(gray, width, height, width);
+    sw.stop();
+    if (results.isNotEmpty) {
+      _passed = 1;
+      _log.add(
+        'PASS: Patch Code 1 -> "${results.first.text}" (fmt=${results.first.format}, ${sw.elapsedMilliseconds}ms)',
+      );
+    } else {
+      _failed = 1;
+      _log.add('FAIL: Patch Code 1 returned 0 results (${sw.elapsedMilliseconds}ms)');
+    }
+
     setState(() {
-      _passed = count;
       _running = false;
     });
   }
