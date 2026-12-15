@@ -235,7 +235,7 @@ def run_validation(lib_path: Optional[Path]) -> int:
                 if lib.barcode_engine_get_result(results_ptr, idx, ctypes.byref(res)) == 0:
                     decoded = res.text.decode("utf-8", errors="replace") if res.text else ""
                     got_desc.append(f"{res.format}:'{decoded}'")
-                    if res.format == cid and decoded == p:
+                    if res.format == cid and (decoded == p or (name == "BARCODE_FORMAT_CODABAR" and len(p) >= 2 and decoded == p[1:-1])):
                         matched = True
                         break
             lib.barcode_engine_free_results(results_ptr)

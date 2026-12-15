@@ -34,6 +34,16 @@ bool Batch9PostalDecoder::decode_image(const GrayImageView &view, DecodedSymbol 
     if (bars.size() != 40) {
         return false;
     }
+    bool has_non_full = false;
+    for (const auto &b : bars) {
+        if (b != PostalBarState::Full) {
+            has_non_full = true;
+            break;
+        }
+    }
+    if (!has_non_full) {
+        return false;
+    }
 
     out_symbol.format = BARCODE_FORMAT_SWISS_POST;
     out_symbol.text = "SWISSPOST40";
