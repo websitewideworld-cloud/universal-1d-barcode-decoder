@@ -15,12 +15,11 @@ struct FimEntry {
     uint32_t mask17;
 };
 
-constexpr FimEntry kFimTable[5] = {
-    {'A', 0b110010011, 0b10100000100000101u},
-    {'B', 0b101101101, 0b10001010100010101u},
-    {'C', 0b110101011, 0b10100010001000101u},
-    {'D', 0b111010111, 0b10101000100010101u},
-    {'E', 0b101000101, 0u}};
+constexpr FimEntry kFimTable[5] = {{'A', 0b110010011, 0b10100000100000101u},
+                                   {'B', 0b101101101, 0b10001010100010101u},
+                                   {'C', 0b110101011, 0b10100010001000101u},
+                                   {'D', 0b111010111, 0b10101000100010101u},
+                                   {'E', 0b101000101, 0u}};
 
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
                       int32_t orientation_deg, DecodedSymbol &out_symbol) {

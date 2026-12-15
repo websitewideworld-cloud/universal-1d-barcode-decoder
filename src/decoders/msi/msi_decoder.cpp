@@ -53,7 +53,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         while (pos + 3 <= runs.size()) {
             // Stop: narrow bar, wide space, narrow bar
             if (digits.size() >= 2 && runs[pos] < runs[pos + 1] && runs[pos + 2] < runs[pos + 1] &&
-                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos] * 2)) {
+                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos] * 5)) {
                 found_stop = true;
                 break;
             }
