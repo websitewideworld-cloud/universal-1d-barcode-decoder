@@ -48,7 +48,7 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
     for (int32_t y = 0; y < view.height; y += step) {
         bool starts_with_bar = false;
         barcode::extract_run_lengths(view.row(y), view.width, runs, starts_with_bar);
-        if (runs.size() < 10) {
+        if (runs.size() < 5) {
             continue;
         }
 
@@ -79,7 +79,7 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
         bool starts_with_bar = false;
         runs.clear();
         barcode::extract_run_lengths(column.data(), view.height, runs, starts_with_bar);
-        if (runs.size() < 10) {
+        if (runs.size() < 5) {
             continue;
         }
 

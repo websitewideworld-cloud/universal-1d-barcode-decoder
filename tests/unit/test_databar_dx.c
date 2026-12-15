@@ -23,9 +23,9 @@ int main(void) {
     barcode_engine_t *engine = barcode_engine_create();
     assert(engine != NULL);
 
-    /* DX Film Edge: 101 + 101010 (42) + 101 */
+    /* DX Film Edge: 12 modules = 101 + 101010 (42) + 101 */
     {
-        const int widths[] = {10, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 10};
+        const int widths[] = {10, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 10};
         uint8_t img[64 * 16];
         render_runs(img, 64, 16, widths, (int)(sizeof(widths) / sizeof(widths[0])));
         barcode_result_list_t *results = NULL;
