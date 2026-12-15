@@ -49,7 +49,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     const size_t first_bar = starts_with_bar ? 0 : 1;
     // LeftGuard(2) + Char1(8) + Finder1(5) + Char2(8) + Char3(8) + Finder2(5) + Char4(8) +
     // RightGuard(2) = 46 runs
-    if (runs.size() < first_bar + 46) {
+    if (runs.size() != first_bar + 46 && runs.size() != first_bar + 47) {
         return false;
     }
 

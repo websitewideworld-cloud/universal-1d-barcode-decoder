@@ -12,7 +12,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
                       int32_t orientation_deg, DecodedSymbol &out_symbol) {
     const size_t first_bar = starts_with_bar ? 0 : 1;
     // DX Film Edge: 12-module or 18-module binary barcode with 101 start/stop guards
-    if (runs.size() < first_bar + 7) {
+    if (runs.size() < first_bar + 7 || runs.size() > first_bar + 19) {
         return false;
     }
 
