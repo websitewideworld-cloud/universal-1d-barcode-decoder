@@ -1,7 +1,10 @@
 #include "barcode/barcode.h"
 
+#include "../decoders/code2of5/datalogic_2of5_decoder.hpp"
+#include "../decoders/code2of5/iata_2of5_decoder.hpp"
 #include "../decoders/code2of5/itf_decoder.hpp"
 #include "../decoders/code2of5/standard_2of5_decoder.hpp"
+#include "../decoders/common/codabar_decoder.hpp"
 #include "../decoders/common/code128_decoder.hpp"
 #include "../decoders/common/code39_decoder.hpp"
 #include "../decoders/common/code93_decoder.hpp"
@@ -122,6 +125,9 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::Code93Decoder>());
         engine->decoders.push_back(std::make_unique<barcode::ItfDecoder>());
         engine->decoders.push_back(std::make_unique<barcode::Standard2of5Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Iata2of5Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::DataLogic2of5Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::CodabarDecoder>());
     }
     return engine;
 }
@@ -180,6 +186,9 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_CODE_93,
         BARCODE_FORMAT_ITF,
         BARCODE_FORMAT_CODE_2_OF_5_STANDARD,
+        BARCODE_FORMAT_CODE_2_OF_5_IATA,
+        BARCODE_FORMAT_CODE_2_OF_5_DATA_LOGIC,
+        BARCODE_FORMAT_CODABAR,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {

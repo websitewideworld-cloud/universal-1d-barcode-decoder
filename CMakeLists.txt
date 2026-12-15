@@ -19,6 +19,9 @@ add_library(universal_1d_barcode_decoder
     src/decoders/common/code93_decoder.cpp
     src/decoders/code2of5/itf_decoder.cpp
     src/decoders/code2of5/standard_2of5_decoder.cpp
+    src/decoders/code2of5/iata_2of5_decoder.cpp
+    src/decoders/code2of5/datalogic_2of5_decoder.cpp
+    src/decoders/common/codabar_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -64,4 +67,16 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_code2of5_std tests/unit/test_code2of5_std.c)
     target_link_libraries(test_code2of5_std PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_code2of5_std COMMAND test_code2of5_std)
+
+    add_executable(test_code2of5_iata tests/unit/test_code2of5_iata.c)
+    target_link_libraries(test_code2of5_iata PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_code2of5_iata COMMAND test_code2of5_iata)
+
+    add_executable(test_code2of5_datalogic tests/unit/test_code2of5_datalogic.c)
+    target_link_libraries(test_code2of5_datalogic PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_code2of5_datalogic COMMAND test_code2of5_datalogic)
+
+    add_executable(test_codabar tests/unit/test_codabar.c)
+    target_link_libraries(test_codabar PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_codabar COMMAND test_codabar)
 endif()
