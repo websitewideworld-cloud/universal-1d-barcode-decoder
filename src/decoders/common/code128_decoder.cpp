@@ -90,7 +90,7 @@ bool match_stop(const int32_t *runs) {
 }
 
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
-                      int32_t orientation_deg, DecodedSymbol &out_symbol) {
+                      int32_t orientation_deg, DecodedSymbol &out_symbol, bool &out_has_fnc1) {
     const size_t first_bar = starts_with_bar ? 0 : 1;
     if (runs.size() < first_bar + 19) { // Start(6) + Check(6) + Stop(7)
         return false;
@@ -188,6 +188,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
             continue;
         }
 
+        out_has_fnc1 = (codes.size() >= 3 && codes[1] == 102);
         out_symbol.format = BARCODE_FORMAT_CODE_128;
         out_symbol.text = std::move(text);
         out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
@@ -202,9 +203,11 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
 
 } // namespace
 
-bool Code128Decoder::decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
-                                     int32_t row_y, DecodedSymbol &out_symbol) const {
-    if (decode_direction(runs, starts_with_bar, row_y, 0, out_symbol)) {
+bool Code128Decoder::decode_scanline_ex(const std::vector<int32_t> &runs, bool starts_with_bar,
+                                        int32_t row_y, DecodedSymbol &out_symbol,
+                                        bool &out_has_fnc1) const {
+    out_has_fnc1 = false;
+    if (decode_direction(runs, starts_with_bar, row_y, 0, out_symbol, out_has_fnc1)) {
         return true;
     }
 
@@ -213,7 +216,13 @@ bool Code128Decoder::decode_scanline(const std::vector<int32_t> &runs, bool star
     if ((runs.size() % 2) == 0) {
         rev_starts_with_bar = !starts_with_bar;
     }
-    return decode_direction(rev_runs, rev_starts_with_bar, row_y, 180, out_symbol);
+    return decode_direction(rev_runs, rev_starts_with_bar, row_y, 180, out_symbol, out_has_fnc1);
+}
+
+bool Code128Decoder::decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
+                                     int32_t row_y, DecodedSymbol &out_symbol) const {
+    bool has_fnc1 = false;
+    return decode_scanline_ex(runs, starts_with_bar, row_y, out_symbol, has_fnc1);
 }
 
 } // namespace barcode

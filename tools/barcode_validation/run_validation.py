@@ -391,6 +391,11 @@ def run_validation(lib_path: Optional[Path]) -> int:
                         or (name == "BARCODE_FORMAT_GS1_128" and decoded == p.replace("[", "").replace("]", ""))
                         or (name == "BARCODE_FORMAT_CODE_32" and decoded.startswith("A" + p) and len(decoded) == 10)
                         or (name == "BARCODE_FORMAT_PZN" and decoded.startswith("PZN -" + p) and len(decoded) == 13)
+                        or (
+                            name in ("BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE", "BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE")
+                            and decoded.startswith(p)
+                            and len(decoded) == len(p) + 1
+                        )
                     )
                     if res.format == cid and expected_match:
                         matched = True

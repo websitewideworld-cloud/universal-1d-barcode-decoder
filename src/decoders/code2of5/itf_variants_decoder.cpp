@@ -32,9 +32,15 @@ bool ItfVariantDecoder::decode_scanline(const std::vector<int32_t> &runs, bool s
 
     int sum = 0;
     const size_t n = tmp.text.size();
+    const bool is_dp = (target_format_ == BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE ||
+                        target_format_ == BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE);
     for (size_t i = 0; i + 1 < n; ++i) {
         int d = tmp.text[i] - '0';
-        sum += ((n - 1 - i) % 2 == 1) ? (d * 3) : d;
+        if (is_dp) {
+            sum += (i % 2 == 0) ? (d * 4) : (d * 9);
+        } else {
+            sum += ((n - 1 - i) % 2 == 1) ? (d * 3) : d;
+        }
     }
     int check = (10 - (sum % 10)) % 10;
     if (check != (tmp.text.back() - '0')) {

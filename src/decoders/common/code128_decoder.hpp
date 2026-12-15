@@ -13,6 +13,9 @@ class Code128Decoder final : public OneDDecoder {
 
     bool decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
                          DecodedSymbol &out_symbol) const override;
+
+    bool decode_scanline_ex(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
+                            DecodedSymbol &out_symbol, bool &out_has_fnc1) const;
 };
 
 } // namespace barcode
