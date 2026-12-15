@@ -323,7 +323,10 @@ int main(int argc, char **argv) {
             snprintf(path, sizeof(path), "%s/code128/zxing_java/%s", argv[1], pgm_names[i]);
             uint8_t *pixels = NULL;
             int32_t width = 0, height = 0;
-            assert(load_pgm(path, &pixels, &width, &height));
+            if (!load_pgm(path, &pixels, &width, &height)) {
+                fprintf(stderr, "load_pgm failed for: %s\n", path);
+                assert(0 && "load_pgm failed");
+            }
             assert_text(engine, pixels, width, height, width, BARCODE_PIXEL_FORMAT_GRAY8,
                         payloads[i], 0);
             free(pixels);
