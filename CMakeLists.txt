@@ -29,6 +29,10 @@ add_library(universal_1d_barcode_decoder
     src/decoders/pharmacode/pharmacode_one_track_decoder.cpp
     src/decoders/common/databar_omni_decoder.cpp
     src/decoders/other/dx_film_edge_decoder.cpp
+    src/decoders/code2of5/matrix_2of5_decoder.cpp
+    src/decoders/postal/fim_decoder.cpp
+    src/decoders/other/code32_decoder.cpp
+    src/decoders/other/pzn_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -102,4 +106,8 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_databar_dx tests/unit/test_databar_dx.c)
     target_link_libraries(test_databar_dx PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_databar_dx COMMAND test_databar_dx)
+
+    add_executable(test_batch4 tests/unit/test_batch4.c)
+    target_link_libraries(test_batch4 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_batch4 COMMAND test_batch4)
 endif()

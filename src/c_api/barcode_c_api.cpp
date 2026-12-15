@@ -4,6 +4,7 @@
 #include "../decoders/code2of5/datalogic_2of5_decoder.hpp"
 #include "../decoders/code2of5/iata_2of5_decoder.hpp"
 #include "../decoders/code2of5/itf_decoder.hpp"
+#include "../decoders/code2of5/matrix_2of5_decoder.hpp"
 #include "../decoders/code2of5/standard_2of5_decoder.hpp"
 #include "../decoders/common/codabar_decoder.hpp"
 #include "../decoders/common/code128_decoder.hpp"
@@ -14,8 +15,11 @@
 #include "../decoders/common/ean_upc_decoder.hpp"
 #include "../decoders/common/telepen_decoder.hpp"
 #include "../decoders/msi/msi_decoder.hpp"
+#include "../decoders/other/code32_decoder.hpp"
 #include "../decoders/other/dx_film_edge_decoder.hpp"
+#include "../decoders/other/pzn_decoder.hpp"
 #include "../decoders/pharmacode/pharmacode_one_track_decoder.hpp"
+#include "../decoders/postal/fim_decoder.hpp"
 #include "../detection/scanline.hpp"
 #include "../image/gray_image.hpp"
 
@@ -145,6 +149,10 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::PharmacodeOneTrackDecoder>());
         engine->decoders.push_back(std::make_unique<barcode::DataBarOmniDecoder>());
         engine->decoders.push_back(std::make_unique<barcode::DxFilmEdgeDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Matrix2of5Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::FimDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Code32Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::PznDecoder>());
     }
     return engine;
 }
@@ -216,6 +224,10 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_PHARMACODE_ONE_TRACK,
         BARCODE_FORMAT_GS1_DATABAR_OMNIDIRECTIONAL,
         BARCODE_FORMAT_DX_FILM_EDGE,
+        BARCODE_FORMAT_MATRIX_2_OF_5,
+        BARCODE_FORMAT_FIM,
+        BARCODE_FORMAT_CODE_32,
+        BARCODE_FORMAT_PZN,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {
