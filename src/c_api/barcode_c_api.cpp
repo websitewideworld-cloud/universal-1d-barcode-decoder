@@ -1,7 +1,10 @@
 #include "barcode/barcode.h"
 
+#include "../decoders/code2of5/itf_decoder.hpp"
+#include "../decoders/code2of5/standard_2of5_decoder.hpp"
 #include "../decoders/common/code128_decoder.hpp"
 #include "../decoders/common/code39_decoder.hpp"
+#include "../decoders/common/code93_decoder.hpp"
 #include "../decoders/common/decoder_interface.hpp"
 #include "../detection/scanline.hpp"
 #include "../image/gray_image.hpp"
@@ -116,6 +119,9 @@ barcode_engine_t *barcode_engine_create(void) {
     if (engine) {
         engine->decoders.push_back(std::make_unique<barcode::Code128Decoder>());
         engine->decoders.push_back(std::make_unique<barcode::Code39Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Code93Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::ItfDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Standard2of5Decoder>());
     }
     return engine;
 }
@@ -171,6 +177,9 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
     static constexpr barcode_format_t kSupported[] = {
         BARCODE_FORMAT_CODE_128,
         BARCODE_FORMAT_CODE_39,
+        BARCODE_FORMAT_CODE_93,
+        BARCODE_FORMAT_ITF,
+        BARCODE_FORMAT_CODE_2_OF_5_STANDARD,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {

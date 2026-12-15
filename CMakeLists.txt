@@ -16,6 +16,9 @@ add_library(universal_1d_barcode_decoder
     src/detection/scanline.cpp
     src/decoders/common/code128_decoder.cpp
     src/decoders/common/code39_decoder.cpp
+    src/decoders/common/code93_decoder.cpp
+    src/decoders/code2of5/itf_decoder.cpp
+    src/decoders/code2of5/standard_2of5_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -49,4 +52,16 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_code39 tests/unit/test_code39.c)
     target_link_libraries(test_code39 PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_code39 COMMAND test_code39)
+
+    add_executable(test_code93 tests/unit/test_code93.c)
+    target_link_libraries(test_code93 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_code93 COMMAND test_code93)
+
+    add_executable(test_itf tests/unit/test_itf.c)
+    target_link_libraries(test_itf PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_itf COMMAND test_itf)
+
+    add_executable(test_code2of5_std tests/unit/test_code2of5_std.c)
+    target_link_libraries(test_code2of5_std PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_code2of5_std COMMAND test_code2of5_std)
 endif()
