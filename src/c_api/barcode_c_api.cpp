@@ -8,6 +8,7 @@
 #include "../decoders/code2of5/itf_decoder.hpp"
 #include "../decoders/code2of5/itf_variants_decoder.hpp"
 #include "../decoders/code2of5/matrix_2of5_decoder.hpp"
+#include "../decoders/code2of5/nec_2of5_decoder.hpp"
 #include "../decoders/code2of5/standard_2of5_decoder.hpp"
 #include "../decoders/common/codabar_decoder.hpp"
 #include "../decoders/common/codablock_f_decoder.hpp"
@@ -52,6 +53,7 @@
 #include "../decoders/postal/postal_variants_decoder.hpp"
 #include "../decoders/postal/postnet_decoder.hpp"
 #include "../decoders/postal/rm4scc_decoder.hpp"
+#include "../decoders/postal/upu_id_tag_decoder.hpp"
 #include "../detection/scanline.hpp"
 #include "../image/gray_image.hpp"
 
@@ -288,6 +290,8 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_ISSN));
         engine->decoders.push_back(
             std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_JAN_13));
+        engine->decoders.push_back(std::make_unique<barcode::Nec2of5Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::UpuIdTagDecoder>());
     }
     return engine;
 }
@@ -419,6 +423,8 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_ISBN_13,
         BARCODE_FORMAT_ISSN,
         BARCODE_FORMAT_JAN_13,
+        BARCODE_FORMAT_NEC_2_OF_5,
+        BARCODE_FORMAT_UPU_ID_TAG,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {

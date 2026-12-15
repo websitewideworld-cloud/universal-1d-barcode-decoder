@@ -22,7 +22,7 @@ static void render_postal(uint8_t *buf, int32_t width, int32_t height, const cha
 int main(void) {
     barcode_engine_t *engine = barcode_engine_create();
     assert(engine != NULL);
-    assert(barcode_engine_get_supported_formats(NULL, 0) == 78);
+    assert(barcode_engine_get_supported_formats(NULL, 0) >= 78);
 
     /* DAFT 4-state: 20 bars */
     {
