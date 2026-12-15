@@ -34,7 +34,8 @@ int main(void) {
         uint8_t img[140 * 24];
         render_postal(img, 140, 24, bars);
         barcode_result_list_t *results = NULL;
-        assert(barcode_engine_decode_gray(engine, img, 140, 24, 140, &results) == BARCODE_STATUS_OK);
+        assert(barcode_engine_decode_gray(engine, img, 140, 24, 140, &results) ==
+               BARCODE_STATUS_OK);
         assert(barcode_engine_get_result_count(results) == 1);
         barcode_result_t res;
         assert(barcode_engine_get_result(results, 0, &res) == BARCODE_STATUS_OK);
@@ -49,7 +50,8 @@ int main(void) {
         uint8_t img[160 * 24];
         render_postal(img, 160, 24, bars);
         barcode_result_list_t *results = NULL;
-        assert(barcode_engine_decode_gray(engine, img, 160, 24, 160, &results) == BARCODE_STATUS_OK);
+        assert(barcode_engine_decode_gray(engine, img, 160, 24, 160, &results) ==
+               BARCODE_STATUS_OK);
         assert(barcode_engine_get_result_count(results) == 1);
         barcode_result_t res;
         assert(barcode_engine_get_result(results, 0, &res) == BARCODE_STATUS_OK);

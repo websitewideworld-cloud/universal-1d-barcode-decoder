@@ -51,7 +51,7 @@ char match_kix_char(const BarState *bars) {
 
 bool KixDecoder::decode_image(const GrayImageView &view, DecodedSymbol &out_symbol) const {
     auto bars = sample_postal_bars(view);
-    if (bars.size() < 24 || bars.size() % 4 != 0) {
+    if (bars.size() != 24 && bars.size() != 44) {
         return false;
     }
 

@@ -32,8 +32,8 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     };
 
     int b0 = 0, b1 = 0, b2 = 0, b3 = 0;
-    if (!read_bit(first_bar, b0) || !read_bit(first_bar + 2, b1) ||
-        !read_bit(first_bar + 4, b2) || !read_bit(first_bar + 6, b3)) {
+    if (!read_bit(first_bar, b0) || !read_bit(first_bar + 2, b1) || !read_bit(first_bar + 4, b2) ||
+        !read_bit(first_bar + 6, b3)) {
         return false;
     }
     if (b0 != 1 || b1 != 1 || b2 != 0 || b3 != 1) {

@@ -34,7 +34,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         pos += 8;
         ++chars;
     }
-    if (chars < 1 || pos + 3 > runs.size()) {
+    if (chars < 1 || pos + 4 != runs.size()) {
         return false;
     }
 

@@ -49,7 +49,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         }
     }
 
-    if (text.empty()) {
+    if (text.empty() || pos + 1 < runs.size()) {
         return false;
     }
 
