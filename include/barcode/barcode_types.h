@@ -62,7 +62,10 @@ typedef enum barcode_format {
     BARCODE_FORMAT_UPC_A = 30,
     BARCODE_FORMAT_UPC_E = 31,
     BARCODE_FORMAT_ITF = 32,
-    BARCODE_FORMAT_CODABAR = 33
+    BARCODE_FORMAT_CODABAR = 33,
+    BARCODE_FORMAT_TELEPEN = 34,
+    BARCODE_FORMAT_GS1_DATABAR_OMNIDIRECTIONAL = 35,
+    BARCODE_FORMAT_DX_FILM_EDGE = 36
 } barcode_format_t;
 
 typedef struct barcode_rect {

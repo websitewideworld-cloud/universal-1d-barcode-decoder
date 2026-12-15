@@ -1,5 +1,6 @@
 #include "barcode/barcode.h"
 
+#include "../decoders/code11/code11_decoder.hpp"
 #include "../decoders/code2of5/datalogic_2of5_decoder.hpp"
 #include "../decoders/code2of5/iata_2of5_decoder.hpp"
 #include "../decoders/code2of5/itf_decoder.hpp"
@@ -8,7 +9,13 @@
 #include "../decoders/common/code128_decoder.hpp"
 #include "../decoders/common/code39_decoder.hpp"
 #include "../decoders/common/code93_decoder.hpp"
+#include "../decoders/common/databar_omni_decoder.hpp"
 #include "../decoders/common/decoder_interface.hpp"
+#include "../decoders/common/ean_upc_decoder.hpp"
+#include "../decoders/common/telepen_decoder.hpp"
+#include "../decoders/msi/msi_decoder.hpp"
+#include "../decoders/other/dx_film_edge_decoder.hpp"
+#include "../decoders/pharmacode/pharmacode_one_track_decoder.hpp"
 #include "../detection/scanline.hpp"
 #include "../image/gray_image.hpp"
 
@@ -128,6 +135,16 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::Iata2of5Decoder>());
         engine->decoders.push_back(std::make_unique<barcode::DataLogic2of5Decoder>());
         engine->decoders.push_back(std::make_unique<barcode::CodabarDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::EanUpcDecoder>(BARCODE_FORMAT_EAN_13));
+        engine->decoders.push_back(std::make_unique<barcode::EanUpcDecoder>(BARCODE_FORMAT_EAN_8));
+        engine->decoders.push_back(std::make_unique<barcode::EanUpcDecoder>(BARCODE_FORMAT_UPC_A));
+        engine->decoders.push_back(std::make_unique<barcode::EanUpcDecoder>(BARCODE_FORMAT_UPC_E));
+        engine->decoders.push_back(std::make_unique<barcode::MsiDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Code11Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::TelepenDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::PharmacodeOneTrackDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::DataBarOmniDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::DxFilmEdgeDecoder>());
     }
     return engine;
 }
@@ -189,6 +206,16 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_CODE_2_OF_5_IATA,
         BARCODE_FORMAT_CODE_2_OF_5_DATA_LOGIC,
         BARCODE_FORMAT_CODABAR,
+        BARCODE_FORMAT_EAN_13,
+        BARCODE_FORMAT_EAN_8,
+        BARCODE_FORMAT_UPC_A,
+        BARCODE_FORMAT_UPC_E,
+        BARCODE_FORMAT_MSI_PLESSEY,
+        BARCODE_FORMAT_CODE_11,
+        BARCODE_FORMAT_TELEPEN,
+        BARCODE_FORMAT_PHARMACODE_ONE_TRACK,
+        BARCODE_FORMAT_GS1_DATABAR_OMNIDIRECTIONAL,
+        BARCODE_FORMAT_DX_FILM_EDGE,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {

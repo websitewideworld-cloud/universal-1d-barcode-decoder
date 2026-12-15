@@ -1,0 +1,113 @@
+#include "msi_decoder.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace barcode {
+namespace {
+
+bool verify_luhn(const std::string &digits) {
+    if (digits.size() < 2) {
+        return false;
+    }
+    int sum = 0;
+    bool dbl = true;
+    for (size_t i = digits.size() - 1; i > 0; --i) {
+        int d = digits[i - 1] - '0';
+        if (dbl) {
+            d *= 2;
+            if (d > 9) {
+                d -= 9;
+            }
+        }
+        sum += d;
+        dbl = !dbl;
+    }
+    int check = (10 - (sum % 10)) % 10;
+    return check == (digits.back() - '0');
+}
+
+bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
+                      int32_t orientation_deg, DecodedSymbol &out_symbol) {
+    const size_t first_bar = starts_with_bar ? 0 : 1;
+    // Start(2) + 2 digits(16) + Stop(3) = 21 runs
+    if (runs.size() < first_bar + 21) {
+        return false;
+    }
+
+    for (size_t start_idx = first_bar; start_idx + 21 <= runs.size(); start_idx += 2) {
+        if (start_idx > first_bar && runs[start_idx - 1] < runs[start_idx] * 2) {
+            continue;
+        }
+        // Start: wide bar, narrow space
+        if (runs[start_idx] <= runs[start_idx + 1]) {
+            continue;
+        }
+
+        std::string digits;
+        size_t pos = start_idx + 2;
+        bool found_stop = false;
+
+        while (pos + 3 <= runs.size()) {
+            // Stop: narrow bar, wide space, narrow bar
+            if (digits.size() >= 2 && runs[pos] < runs[pos + 1] && runs[pos + 2] < runs[pos + 1] &&
+                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos] * 2)) {
+                found_stop = true;
+                break;
+            }
+            if (pos + 8 > runs.size()) {
+                break;
+            }
+            int d = 0;
+            bool ok = true;
+            for (int b = 0; b < 4; ++b) {
+                int32_t bar = runs[pos + b * 2];
+                int32_t space = runs[pos + b * 2 + 1];
+                if (bar <= 0 || space <= 0 || bar == space) {
+                    ok = false;
+                    break;
+                }
+                d = (d << 1) | (bar > space ? 1 : 0);
+            }
+            if (!ok || d > 9) {
+                break;
+            }
+            digits.push_back(static_cast<char>('0' + d));
+            pos += 8;
+        }
+
+        if (!found_stop || !verify_luhn(digits)) {
+            continue;
+        }
+
+        out_symbol.format = BARCODE_FORMAT_MSI_PLESSEY;
+        out_symbol.text = digits.substr(0, digits.size() - 1);
+        out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+        out_symbol.orientation_degrees = orientation_deg;
+        out_symbol.bounding_box = barcode_rect_t{0, row_y, 0, 1};
+        out_symbol.decoder_id = "native_msi";
+        return true;
+    }
+
+    return false;
+}
+
+} // namespace
+
+bool MsiDecoder::decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
+                                 int32_t row_y, DecodedSymbol &out_symbol) const {
+    if (decode_direction(runs, starts_with_bar, row_y, 0, out_symbol)) {
+        return true;
+    }
+
+    std::vector<int32_t> rev_runs(runs.rbegin(), runs.rend());
+    bool rev_starts_with_bar = starts_with_bar;
+    if ((runs.size() % 2) == 0) {
+        rev_starts_with_bar = !starts_with_bar;
+    }
+    return decode_direction(rev_runs, rev_starts_with_bar, row_y, 180, out_symbol);
+}
+
+} // namespace barcode

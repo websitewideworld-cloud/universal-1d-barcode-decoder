@@ -22,6 +22,13 @@ add_library(universal_1d_barcode_decoder
     src/decoders/code2of5/iata_2of5_decoder.cpp
     src/decoders/code2of5/datalogic_2of5_decoder.cpp
     src/decoders/common/codabar_decoder.cpp
+    src/decoders/common/ean_upc_decoder.cpp
+    src/decoders/msi/msi_decoder.cpp
+    src/decoders/code11/code11_decoder.cpp
+    src/decoders/common/telepen_decoder.cpp
+    src/decoders/pharmacode/pharmacode_one_track_decoder.cpp
+    src/decoders/common/databar_omni_decoder.cpp
+    src/decoders/other/dx_film_edge_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -79,4 +86,20 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_codabar tests/unit/test_codabar.c)
     target_link_libraries(test_codabar PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_codabar COMMAND test_codabar)
+
+    add_executable(test_ean_upc tests/unit/test_ean_upc.c)
+    target_link_libraries(test_ean_upc PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_ean_upc COMMAND test_ean_upc)
+
+    add_executable(test_msi_code11 tests/unit/test_msi_code11.c)
+    target_link_libraries(test_msi_code11 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_msi_code11 COMMAND test_msi_code11)
+
+    add_executable(test_telepen_pharma tests/unit/test_telepen_pharma.c)
+    target_link_libraries(test_telepen_pharma PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_telepen_pharma COMMAND test_telepen_pharma)
+
+    add_executable(test_databar_dx tests/unit/test_databar_dx.c)
+    target_link_libraries(test_databar_dx PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_databar_dx COMMAND test_databar_dx)
 endif()
