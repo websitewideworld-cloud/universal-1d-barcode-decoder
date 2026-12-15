@@ -26,8 +26,7 @@ constexpr Code39Entry kCode39Table[] = {
     {'S', 0b001000110}, {'T', 0b000010110}, {'U', 0b110000001}, {'V', 0b011000001},
     {'W', 0b111000000}, {'X', 0b010010001}, {'Y', 0b110010000}, {'Z', 0b011010000},
     {'-', 0b010000101}, {'.', 0b110000100}, {' ', 0b011000100}, {'$', 0b010101000},
-    {'/', 0b010100010}, {'+', 0b010001010}, {'%', 0b000101010}, {'*', 0b010010100}
-};
+    {'/', 0b010100010}, {'+', 0b010001010}, {'%', 0b000101010}, {'*', 0b010010100}};
 
 char match_code39_char(const int32_t *runs) {
     int32_t sorted[9];
@@ -68,11 +67,8 @@ char match_code39_char(const int32_t *runs) {
     return '\0';
 }
 
-bool decode_direction(const std::vector<int32_t> &runs,
-                      bool starts_with_bar,
-                      int32_t row_y,
-                      int32_t orientation_deg,
-                      DecodedSymbol &out_symbol) {
+bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
+                      int32_t orientation_deg, DecodedSymbol &out_symbol) {
     const size_t first_bar = starts_with_bar ? 0 : 1;
     // Minimum: '*' (9) + interchar space (1) + 1 char (9) + interchar space (1) + '*' (9) = 29 runs
     if (runs.size() < first_bar + 29) {
@@ -119,10 +115,8 @@ bool decode_direction(const std::vector<int32_t> &runs,
 
 } // namespace
 
-bool Code39Decoder::decode_scanline(const std::vector<int32_t> &runs,
-                                    bool starts_with_bar,
-                                    int32_t row_y,
-                                    DecodedSymbol &out_symbol) const {
+bool Code39Decoder::decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
+                                    int32_t row_y, DecodedSymbol &out_symbol) const {
     if (decode_direction(runs, starts_with_bar, row_y, 0, out_symbol)) {
         return true;
     }

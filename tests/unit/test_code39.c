@@ -5,18 +5,18 @@
 #include <string.h>
 
 /* Renders Code 39 "*A1*" with narrow=1, wide=3, inter-char space=1 */
-static void render_code39_a1(uint8_t *buf, int32_t width, int32_t height, int32_t scale, int reverse) {
+static void render_code39_a1(uint8_t *buf, int32_t width, int32_t height, int32_t scale,
+                             int reverse) {
     const int widths[] = {
         /* Quiet zone */ 10,
-        /* '*' (010010100) */ 1,3,1,1,3,1,3,1,1,
+        /* '*' (010010100) */ 1, 3, 1, 1, 3, 1, 3, 1, 1,
         /* inter-char */ 1,
-        /* 'A' (100001001) */ 3,1,1,1,1,3,1,1,3,
+        /* 'A' (100001001) */ 3, 1, 1, 1, 1, 3, 1, 1, 3,
         /* inter-char */ 1,
-        /* '1' (100100001) */ 3,1,1,3,1,1,1,1,3,
+        /* '1' (100100001) */ 3, 1, 1, 3, 1, 1, 1, 1, 3,
         /* inter-char */ 1,
-        /* '*' (010010100) */ 1,3,1,1,3,1,3,1,1,
-        /* Quiet zone */ 10
-    };
+        /* '*' (010010100) */ 1, 3, 1, 1, 3, 1, 3, 1, 1,
+        /* Quiet zone */ 10};
     const int n = (int)(sizeof(widths) / sizeof(widths[0]));
     memset(buf, 255, (size_t)(width * height));
 
@@ -80,7 +80,8 @@ int main(void) {
         uint8_t blank[64 * 16];
         memset(blank, 255, sizeof(blank));
         barcode_result_list_t *results = NULL;
-        assert(barcode_engine_decode_gray(engine, blank, 64, 16, 64, &results) == BARCODE_STATUS_NOT_FOUND);
+        assert(barcode_engine_decode_gray(engine, blank, 64, 16, 64, &results) ==
+               BARCODE_STATUS_NOT_FOUND);
         assert(barcode_engine_get_result_count(results) == 0);
         barcode_engine_free_results(results);
     }
