@@ -36,7 +36,7 @@ bool Batch9PostalDecoder::decode_image(const GrayImageView &view, DecodedSymbol 
     }
     bool has_non_full = false;
     for (const auto &b : bars) {
-        if (b != PostalBarState::Full) {
+        if (b != BarState::Full) {
             has_non_full = true;
             break;
         }
