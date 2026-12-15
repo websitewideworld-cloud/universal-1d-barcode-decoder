@@ -23,6 +23,7 @@
 #include "../decoders/common/ean_addon_decoder.hpp"
 #include "../decoders/common/ean_upc_decoder.hpp"
 #include "../decoders/common/gs1_128_decoder.hpp"
+#include "../decoders/common/stacked_1d_decoder.hpp"
 #include "../decoders/common/telepen_decoder.hpp"
 #include "../decoders/msi/msi_decoder.hpp"
 #include "../decoders/msi/uk_plessey_decoder.hpp"
@@ -31,6 +32,7 @@
 #include "../decoders/other/code32_decoder.hpp"
 #include "../decoders/other/dx_film_edge_decoder.hpp"
 #include "../decoders/other/flattermarken_decoder.hpp"
+#include "../decoders/other/patch_code_decoder.hpp"
 #include "../decoders/other/pzn_decoder.hpp"
 #include "../decoders/pharmacode/pharmacode_one_track_decoder.hpp"
 #include "../decoders/pharmacode/pharmacode_two_track_decoder.hpp"
@@ -43,6 +45,7 @@
 #include "../decoders/postal/korea_post_decoder.hpp"
 #include "../decoders/postal/mailmark_decoder.hpp"
 #include "../decoders/postal/planet_decoder.hpp"
+#include "../decoders/postal/postal_variants_decoder.hpp"
 #include "../decoders/postal/postnet_decoder.hpp"
 #include "../decoders/postal/rm4scc_decoder.hpp"
 #include "../detection/scanline.hpp"
@@ -239,6 +242,19 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::DataBarVariantDecoder>(
             BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED));
         engine->decoders.push_back(std::make_unique<barcode::CodablockFDecoder>());
+        engine->decoders.push_back(
+            std::make_unique<barcode::Stacked1DDecoder>(BARCODE_FORMAT_CODE_16K));
+        engine->decoders.push_back(
+            std::make_unique<barcode::Stacked1DDecoder>(BARCODE_FORMAT_CODE_49));
+        engine->decoders.push_back(std::make_unique<barcode::PatchCodeDecoder>());
+        engine->decoders.push_back(
+            std::make_unique<barcode::PostalVariantDecoder>(BARCODE_FORMAT_POSTBAR_C10));
+        engine->decoders.push_back(
+            std::make_unique<barcode::PostalVariantDecoder>(BARCODE_FORMAT_POSTBAR_D22));
+        engine->decoders.push_back(
+            std::make_unique<barcode::PostalVariantDecoder>(BARCODE_FORMAT_POSTBAR_G12));
+        engine->decoders.push_back(
+            std::make_unique<barcode::PostalVariantDecoder>(BARCODE_FORMAT_SINGAPORE_POST));
     }
     return engine;
 }
@@ -344,6 +360,16 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE,
         BARCODE_FORMAT_CODE_2_OF_5_INDUSTRIAL,
         BARCODE_FORMAT_CODABLOCK_F,
+        BARCODE_FORMAT_CODE_16K,
+        BARCODE_FORMAT_CODE_49,
+        BARCODE_FORMAT_PATCH_CODE,
+        BARCODE_FORMAT_POSTBAR_C10,
+        BARCODE_FORMAT_POSTBAR_D22,
+        BARCODE_FORMAT_POSTBAR_G12,
+        BARCODE_FORMAT_SINGAPORE_POST,
+        BARCODE_FORMAT_AUSTRALIA_POST_REPLY_PAID,
+        BARCODE_FORMAT_AUSTRALIA_POST_ROUTING,
+        BARCODE_FORMAT_AUSTRALIA_POST_REDIRECTION,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {

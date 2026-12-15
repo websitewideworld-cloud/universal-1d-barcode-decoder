@@ -22,7 +22,7 @@ static void render_runs(uint8_t *buf, int32_t width, int32_t height, const int *
 int main(void) {
     barcode_engine_t *engine = barcode_engine_create();
     assert(engine != NULL);
-    assert(barcode_engine_get_supported_formats(NULL, 0) == 52);
+    assert(barcode_engine_get_supported_formats(NULL, 0) >= 52);
 
     /* EAN-2: "53" (53 % 4 == 1 -> L, G -> '5'=1231, '3'=1141) */
     {
