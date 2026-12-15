@@ -27,7 +27,8 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         return false;
     }
 
-    int32_t unit = *std::min_element(runs.begin() + static_cast<ptrdiff_t>(first_bar), runs.end() - 1);
+    int32_t unit =
+        *std::min_element(runs.begin() + static_cast<ptrdiff_t>(first_bar), runs.end() - 1);
     if (unit <= 0) {
         return false;
     }
