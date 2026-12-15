@@ -70,16 +70,23 @@ bool Batch11Decoder::decode_image(const GrayImageView &view, DecodedSymbol &out_
         return false;
     }
     std::string text;
+    bool has_half = false;
     for (BarState st : bars) {
         if (st == BarState::Descender) {
             text.push_back('D');
+            has_half = true;
         } else if (st == BarState::Ascender) {
             text.push_back('A');
+            has_half = true;
         } else if (st == BarState::Full) {
             text.push_back('F');
         } else {
             text.push_back('T');
+            has_half = true;
         }
+    }
+    if (!has_half) {
+        return false;
     }
     out_symbol.format = BARCODE_FORMAT_DAFT;
     out_symbol.text = std::move(text);
