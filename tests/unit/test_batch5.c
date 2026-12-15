@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 /* Renders 4-state postal bars: 'T'=Tracker, 'A'=Ascender, 'D'=Descender, 'F'=Full */
@@ -36,6 +37,15 @@ int main(void) {
         barcode_result_list_t *results = NULL;
         assert(barcode_engine_decode_gray(engine, img, 140, 24, 140, &results) ==
                BARCODE_STATUS_OK);
+        if (barcode_engine_get_result_count(results) != 1) {
+            size_t cnt = barcode_engine_get_result_count(results);
+            fprintf(stderr, "Batch5 POSTNET count=%zu (expected 1)\n", cnt);
+            for (size_t i = 0; i < cnt; ++i) {
+                barcode_result_t r;
+                barcode_engine_get_result(results, i, &r);
+                fprintf(stderr, "  [%zu] format=%d text=%s\n", i, (int)r.format, r.text);
+            }
+        }
         assert(barcode_engine_get_result_count(results) == 1);
         barcode_result_t res;
         assert(barcode_engine_get_result(results, 0, &res) == BARCODE_STATUS_OK);

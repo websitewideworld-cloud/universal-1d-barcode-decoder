@@ -226,6 +226,15 @@ static void assert_text(barcode_engine_t *engine, const uint8_t *pixels, int32_t
                 (int)status, expected, (int)expected_orientation);
     }
     assert(status == BARCODE_STATUS_OK);
+    if (barcode_engine_get_result_count(results) != 1) {
+        size_t cnt = barcode_engine_get_result_count(results);
+        fprintf(stderr, "Code128 count=%zu (expected 1) for %s\n", cnt, expected);
+        for (size_t i = 0; i < cnt; ++i) {
+            barcode_result_t r;
+            barcode_engine_get_result(results, i, &r);
+            fprintf(stderr, "  [%zu] format=%d text=%s\n", i, (int)r.format, r.text);
+        }
+    }
     assert(barcode_engine_get_result_count(results) == 1);
 
     barcode_result_t result;
