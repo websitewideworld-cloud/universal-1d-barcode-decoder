@@ -1,6 +1,7 @@
 #include "barcode/barcode.h"
 
 #include "../decoders/common/code128_decoder.hpp"
+#include "../decoders/common/code39_decoder.hpp"
 #include "../decoders/common/decoder_interface.hpp"
 #include "../detection/scanline.hpp"
 #include "../image/gray_image.hpp"
@@ -114,6 +115,7 @@ barcode_engine_t *barcode_engine_create(void) {
     auto *engine = new (std::nothrow) barcode_engine_t();
     if (engine) {
         engine->decoders.push_back(std::make_unique<barcode::Code128Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Code39Decoder>());
     }
     return engine;
 }
@@ -168,6 +170,7 @@ void barcode_engine_free_results(barcode_result_list_t *results) { delete result
 size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_t max_formats) {
     static constexpr barcode_format_t kSupported[] = {
         BARCODE_FORMAT_CODE_128,
+        BARCODE_FORMAT_CODE_39,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {

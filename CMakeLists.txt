@@ -15,6 +15,7 @@ add_library(universal_1d_barcode_decoder
     src/image/gray_image.cpp
     src/detection/scanline.cpp
     src/decoders/common/code128_decoder.cpp
+    src/decoders/common/code39_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -44,4 +45,8 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_code128 tests/unit/test_code128.c)
     target_link_libraries(test_code128 PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_code128 COMMAND test_code128 ${CMAKE_SOURCE_DIR}/tests/test_vectors)
+
+    add_executable(test_code39 tests/unit/test_code39.c)
+    target_link_libraries(test_code39 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_code39 COMMAND test_code39)
 endif()
