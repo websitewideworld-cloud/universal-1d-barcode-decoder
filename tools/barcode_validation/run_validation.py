@@ -14,7 +14,10 @@ import ctypes
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, asdict
 from pathlib import Path
@@ -102,16 +105,77 @@ def find_shared_library(explicit: Optional[Path]) -> Optional[Path]:
 ZXING_GENERATORS: dict[str, tuple[str, list[str]]] = {
     "BARCODE_FORMAT_CODE_128": ("Code128", ["HELLO128", "ABC-12345"]),
     "BARCODE_FORMAT_CODE_39": ("Code39", ["CODE39TEST", "ABC123"]),
+    "BARCODE_FORMAT_CODE_39_EXTENDED": ("Code39Ext", ["Hello123", "Test-39"]),
     "BARCODE_FORMAT_CODE_93": ("Code93", ["CODE93TEST", "123456"]),
     "BARCODE_FORMAT_CODABAR": ("Codabar", ["A123456B", "C9876D"]),
     "BARCODE_FORMAT_EAN_13": ("EAN13", ["4006381333931", "5901234123457"]),
     "BARCODE_FORMAT_EAN_8": ("EAN8", ["96385074", "12345670"]),
+    "BARCODE_FORMAT_EAN_2": ("EAN2", ["12", "45"]),
+    "BARCODE_FORMAT_EAN_5": ("EAN5", ["51295", "90000"]),
     "BARCODE_FORMAT_UPC_A": ("UPCA", ["036000291452", "012345678905"]),
     "BARCODE_FORMAT_UPC_E": ("UPCE", ["01234565", "04210007"]),
     "BARCODE_FORMAT_ITF": ("ITF", ["12345678", "001234567890"]),
+    "BARCODE_FORMAT_ITF_14": ("ITF14", ["00012345678905", "10012345678902"]),
+    "BARCODE_FORMAT_CODE_32": ("Code32", ["12345678"]),
+    "BARCODE_FORMAT_PZN": ("PZN", ["1234567"]),
+    "BARCODE_FORMAT_DX_FILM_EDGE": ("DXFilmEdge", ["123456"]),
+    "BARCODE_FORMAT_TELEPEN": ("Telepen", ["HELLO", "TELEPEN"]),
+    "BARCODE_FORMAT_TELEPEN_NUMERIC": ("TelepenNumeric", ["123456", "987654"]),
     "BARCODE_FORMAT_GS1_DATABAR_OMNIDIRECTIONAL": ("DataBar", ["0100012345678905"]),
     "BARCODE_FORMAT_GS1_DATABAR_LIMITED": ("DataBarLimited", ["0100012345678905"]),
     "BARCODE_FORMAT_GS1_DATABAR_EXPANDED": ("DataBarExpanded", ["(01)00012345678905(10)ABC"]),
+    "BARCODE_FORMAT_GS1_DATABAR_STACKED": ("DataBarStk", ["0100012345678905"]),
+    "BARCODE_FORMAT_GS1_DATABAR_STACKED_OMNIDIRECTIONAL": ("DataBarStkOmni", ["0100012345678905"]),
+    "BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED": ("DataBarExpStk", ["(01)00012345678905"]),
+}
+
+# Mapping of C API format -> (zint symbology id, [payloads])
+ZINT_GENERATORS: dict[str, tuple[int, list[str]]] = {
+    "BARCODE_FORMAT_CODE_11": (1, ["123456", "987654"]),
+    "BARCODE_FORMAT_STANDARD_2_OF_5": (2, ["123456", "987654"]),
+    "BARCODE_FORMAT_ITF": (3, ["12345678", "001234567890"]),
+    "BARCODE_FORMAT_IATA_2_OF_5": (4, ["123456", "987654"]),
+    "BARCODE_FORMAT_DATA_LOGIC_2_OF_5": (6, ["123456", "987654"]),
+    "BARCODE_FORMAT_INDUSTRIAL_2_OF_5": (7, ["123456", "987654"]),
+    "BARCODE_FORMAT_CODE_39": (8, ["CODE39TEST", "ABC123"]),
+    "BARCODE_FORMAT_CODE_39_EXTENDED": (9, ["Hello123", "Test-39"]),
+    "BARCODE_FORMAT_GS1_128": (16, ["[01]00012345678905"]),
+    "BARCODE_FORMAT_CODABAR": (18, ["A123456B", "C9876D"]),
+    "BARCODE_FORMAT_CODE_128": (20, ["HELLO128", "ABC-12345"]),
+    "BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE": (21, ["1234567890123"]),
+    "BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE": (22, ["12345678901"]),
+    "BARCODE_FORMAT_CODE_16K": (23, ["CODE16KTEST"]),
+    "BARCODE_FORMAT_CODE_49": (24, ["CODE49TEST"]),
+    "BARCODE_FORMAT_CODE_93": (25, ["CODE93TEST"]),
+    "BARCODE_FORMAT_FLATTERMARKEN": (28, ["123456"]),
+    "BARCODE_FORMAT_GS1_DATABAR_OMNIDIRECTIONAL": (29, ["0100012345678905"]),
+    "BARCODE_FORMAT_GS1_DATABAR_LIMITED": (30, ["0100012345678905"]),
+    "BARCODE_FORMAT_GS1_DATABAR_EXPANDED": (31, ["[01]00012345678905"]),
+    "BARCODE_FORMAT_TELEPEN": (32, ["HELLO"]),
+    "BARCODE_FORMAT_POSTNET": (40, ["12345", "902101234"]),
+    "BARCODE_FORMAT_MSI": (47, ["1234567"]),
+    "BARCODE_FORMAT_FIM": (49, ["A", "C"]),
+    "BARCODE_FORMAT_LOGMARS": (50, ["LOGMARS1"]),
+    "BARCODE_FORMAT_PHARMACODE_ONE_TRACK": (51, ["1234", "9999"]),
+    "BARCODE_FORMAT_PZN": (52, ["1234567"]),
+    "BARCODE_FORMAT_PHARMACODE_TWO_TRACK": (53, ["12345"]),
+    "BARCODE_FORMAT_AUSTRALIA_POST_STANDARD": (63, ["12345678"]),
+    "BARCODE_FORMAT_ROYAL_MAIL_RM4SCC": (70, ["BX11LT1A"]),
+    "BARCODE_FORMAT_CODABLOCK_F": (74, ["CODABLOCKF"]),
+    "BARCODE_FORMAT_JAPAN_POST": (76, ["1000001"]),
+    "BARCODE_FORMAT_KOREA_POST": (77, ["123456"]),
+    "BARCODE_FORMAT_USPS_PLANET": (82, ["12345678901"]),
+    "BARCODE_FORMAT_USPS_INTELLIGENT_MAIL": (85, ["01234567094987654321-01234567891"]),
+    "BARCODE_FORMAT_PLESSEY": (86, ["123456"]),
+    "BARCODE_FORMAT_TELEPEN_NUMERIC": (87, ["123456"]),
+    "BARCODE_FORMAT_ITF_14": (89, ["00012345678905"]),
+    "BARCODE_FORMAT_DUTCH_POST_KIX": (90, ["1234AB"]),
+    "BARCODE_FORMAT_DAFT": (93, ["DAFTDAFT"]),
+    "BARCODE_FORMAT_DPD": (96, ["%000123456789012345678901234"]),
+    "BARCODE_FORMAT_ROYAL_MAIL_MAILMARK": (121, ["01000000000000000000000000"]),
+    "BARCODE_FORMAT_CODE_32": (129, ["12345678"]),
+    "BARCODE_FORMAT_CHANNEL_CODE": (140, ["123"]),
+    "BARCODE_FORMAT_BC412": (146, ["BC412"]),
 }
 
 
@@ -152,6 +216,25 @@ def generate_reportlab_gray(rl_name: str, payload: str) -> Optional[tuple[bytes,
         _draw_rl_node(item, draw, scale, h)
     arr = np.asarray(img, dtype=np.uint8)
     return arr.tobytes(), w, h
+
+
+def generate_zint_gray(zint_id: int, payload: str) -> Optional[tuple[bytes, int, int]]:
+    zint_bin = shutil.which("zint")
+    if zint_bin is None or Image is None or np is None:
+        return None
+    with tempfile.TemporaryDirectory() as td:
+        out_bmp = Path(td) / "out.bmp"
+        proc = subprocess.run(
+            [zint_bin, "-b", str(zint_id), "-d", payload, "--filetype=BMP", "-o", str(out_bmp)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0 or not out_bmp.exists():
+            return None
+        pil_img = Image.open(out_bmp).convert("L")
+        arr = np.asarray(pil_img, dtype=np.uint8)
+        h, w = arr.shape
+        return arr.tobytes(), w, h
 
 
 def generate_zxing_gray(fmt_name: str, payload: str) -> Optional[tuple[bytes, int, int]]:
@@ -222,10 +305,12 @@ def run_validation(lib_path: Optional[Path]) -> int:
         engine = lib.barcode_engine_create()
 
     results: list[FormatResult] = []
+    zint_available = shutil.which("zint") is not None
     for name, cid in formats:
         gen_info = ZXING_GENERATORS.get(name)
         rl_info = REPORTLAB_GENERATORS.get(name)
-        if gen_info is None and rl_info is None:
+        zint_info = ZINT_GENERATORS.get(name) if zint_available else None
+        if gen_info is None and rl_info is None and zint_info is None:
             results.append(
                 FormatResult(
                     name=name,
@@ -247,10 +332,14 @@ def run_validation(lib_path: Optional[Path]) -> int:
             zfmt_name, payloads = gen_info
             gen_label = f"zxing-cpp:{zfmt_name}"
             gen_fn = lambda p, zn=zfmt_name: generate_zxing_gray(zn, p)
-        else:
-            rl_name, payloads = rl_info  # type: ignore[misc]
+        elif rl_info is not None:
+            rl_name, payloads = rl_info
             gen_label = f"reportlab:{rl_name}"
             gen_fn = lambda p, rn=rl_name: generate_reportlab_gray(rn, p)
+        else:
+            zid, payloads = zint_info  # type: ignore[misc]
+            gen_label = f"zint:{zid}"
+            gen_fn = lambda p, zi=zid: generate_zint_gray(zi, p)
 
         if lib is None:
             results.append(
