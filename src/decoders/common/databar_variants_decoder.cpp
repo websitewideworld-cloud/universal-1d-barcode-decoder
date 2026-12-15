@@ -42,8 +42,18 @@ bool DataBarVariantDecoder::decode_image(const GrayImageView &view,
     extract_run_lengths(view.row(view.height / 4), view.width, top_runs, top_bar);
     extract_run_lengths(view.row(3 * view.height / 4), view.width, bot_runs, bot_bar);
 
-    if (top_runs == bot_runs || top_runs.size() < 24 || bot_runs.size() < 24) {
+    if (top_runs == bot_runs) {
         return false;
+    }
+    if (target_format_ == BARCODE_FORMAT_GS1_DATABAR_STACKED_OMNI) {
+        if (top_runs.size() < 24 || top_runs.size() > 27 || bot_runs.size() < 24 ||
+            bot_runs.size() > 27) {
+            return false;
+        }
+    } else {
+        if (top_runs.size() < 42 || bot_runs.size() < 42) {
+            return false;
+        }
     }
 
     out_symbol.format = target_format_;
