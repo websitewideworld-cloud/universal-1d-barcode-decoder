@@ -31,25 +31,29 @@ bool decode_telepen_bits(const std::vector<int32_t> &runs, size_t start_idx, int
         bool wide_space = runs[i + 1] > threshold;
 
         if (!wide_bar && !wide_space) {
-            if (in_zero_pair) {
-                return false;
-            }
             cur_byte |= static_cast<uint8_t>(1u << bit_pos++);
         } else if (wide_bar && !wide_space) {
-            if (!in_zero_pair) {
-                bit_pos++;
-                in_zero_pair = true;
-            } else {
-                bit_pos++;
-                in_zero_pair = false;
-            }
-        } else if (wide_bar && wide_space) {
             if (in_zero_pair) {
                 return false;
             }
             bit_pos += 2;
+        } else if (wide_bar && wide_space) {
+            if (in_zero_pair) {
+                return false;
+            }
+            bit_pos++;
+            cur_byte |= static_cast<uint8_t>(1u << bit_pos++);
+            bit_pos++;
         } else {
-            return false;
+            if (!in_zero_pair) {
+                bit_pos++;
+                cur_byte |= static_cast<uint8_t>(1u << bit_pos++);
+                in_zero_pair = true;
+            } else {
+                cur_byte |= static_cast<uint8_t>(1u << bit_pos++);
+                bit_pos++;
+                in_zero_pair = false;
+            }
         }
 
         if (bit_pos >= 8) {

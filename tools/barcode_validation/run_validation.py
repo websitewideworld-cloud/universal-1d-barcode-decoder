@@ -192,7 +192,7 @@ REPORTLAB_GENERATORS: dict[str, tuple[str, list[str]]] = {
     "BARCODE_FORMAT_CODE_11": ("Code11", ["123456", "987654"]),
     "BARCODE_FORMAT_CODE_39_EXTENDED": ("Extended39", ["Hello123", "Test-39"]),
     "BARCODE_FORMAT_CODE_93_EXTENDED": ("Extended93", ["Hello93", "Test-93"]),
-    "BARCODE_FORMAT_MSI_PLESSEY": ("MSI", ["1234567", "9876543"]),
+    "BARCODE_FORMAT_MSI_PLESSEY": ("MSI", ["1234321", "9876789"]),
     "BARCODE_FORMAT_POSTNET": ("POSTNET", ["12345", "902101234"]),
     "BARCODE_FORMAT_FIM": ("FIM", ["A", "C"]),
     "BARCODE_FORMAT_EAN_5": ("EAN5", ["51295", "90000"]),
