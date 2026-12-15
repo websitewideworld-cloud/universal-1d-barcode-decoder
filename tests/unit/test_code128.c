@@ -193,9 +193,11 @@ static int load_pgm(const char *path, uint8_t **pixels, int32_t *width, int32_t 
 
     int ch = fgetc(file);
     if (ch == '\r') {
-        fgetc(file);
-    } else if (ch == '\n') {
-    } else {
+        int next = fgetc(file);
+        if (next != '\n' && next != EOF) {
+            ungetc(next, file);
+        }
+    } else if (ch != '\n' && ch != ' ' && ch != '\t') {
         fclose(file);
         return 0;
     }
