@@ -229,10 +229,12 @@ def run_validation(lib_path: Optional[Path]) -> int:
                 continue
             count = lib.barcode_engine_get_result_count(results_ptr)
             matched = False
+            got_desc = []
             for idx in range(count):
                 res = BarcodeResultNative()
                 if lib.barcode_engine_get_result(results_ptr, idx, ctypes.byref(res)) == 0:
                     decoded = res.text.decode("utf-8", errors="replace") if res.text else ""
+                    got_desc.append(f"{res.format}:'{decoded}'")
                     if res.format == cid and decoded == p:
                         matched = True
                         break
@@ -241,6 +243,7 @@ def run_validation(lib_path: Optional[Path]) -> int:
                 passed += 1
             else:
                 failed += 1
+                print(f"  FAIL {name} payload='{p}' (w={w},h={h}) -> got=[{', '.join(got_desc)}]")
         elapsed_ms = (time.perf_counter() - t0) * 1000.0 / max(1, len(payloads))
         status = "VERIFIED_MULTIPLE" if passed > 1 and failed == 0 else ("VERIFIED" if passed == 1 and failed == 0 else "FAILED")
         results.append(
