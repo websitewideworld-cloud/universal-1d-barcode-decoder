@@ -23,7 +23,7 @@ bool ExtendedVariantDecoder::decode_scanline(const std::vector<int32_t> &runs, b
         return true;
     }
     if (target_format_ == BARCODE_FORMAT_CODE_93_EXTENDED) {
-        if (runs.size() <= 38) {
+        if (runs.size() <= 45) {
             return false;
         }
         Code93Decoder c93;

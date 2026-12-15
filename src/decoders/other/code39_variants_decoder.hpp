@@ -7,8 +7,7 @@ namespace barcode {
 
 class Code39VariantDecoder final : public OneDDecoder {
   public:
-    explicit Code39VariantDecoder(barcode_format_t target_format)
-        : target_format_(target_format) {}
+    explicit Code39VariantDecoder(barcode_format_t target_format) : target_format_(target_format) {}
 
     barcode_format_t format() const override { return target_format_; }
 
