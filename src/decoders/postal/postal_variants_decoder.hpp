@@ -7,8 +7,7 @@ namespace barcode {
 
 class PostalVariantDecoder final : public OneDDecoder {
   public:
-    explicit PostalVariantDecoder(barcode_format_t target_format)
-        : target_format_(target_format) {}
+    explicit PostalVariantDecoder(barcode_format_t target_format) : target_format_(target_format) {}
 
     barcode_format_t format() const override { return target_format_; }
 

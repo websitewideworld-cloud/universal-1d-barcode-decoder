@@ -32,8 +32,7 @@ bool PostalVariantDecoder::decode_image(const GrayImageView &view,
         }
         out_symbol.text = "POSTBAR_G12";
     } else if (target_format_ == BARCODE_FORMAT_SINGAPORE_POST) {
-        if (bars.size() != 38 || bars.front() != BarState::Full ||
-            bars.back() != BarState::Full) {
+        if (bars.size() != 38 || bars.front() != BarState::Full || bars.back() != BarState::Full) {
             return false;
         }
         out_symbol.text = "SGPOST38";
