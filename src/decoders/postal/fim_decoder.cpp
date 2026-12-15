@@ -8,22 +8,24 @@
 namespace barcode {
 namespace {
 
-// USPS FIM 9-bit patterns (A, B, C, D, E)
+// USPS FIM 9-bit (legacy unit) and 17-bit (standard 1/32" module) patterns
 struct FimEntry {
     char code;
-    uint16_t mask;
+    uint16_t mask9;
+    uint32_t mask17;
 };
 
-constexpr FimEntry kFimTable[5] = {{'A', 0b110010011},
-                                   {'B', 0b101101101},
-                                   {'C', 0b110101011},
-                                   {'D', 0b111010111},
-                                   {'E', 0b101000101}};
+constexpr FimEntry kFimTable[5] = {
+    {'A', 0b110010011, 0b10100000100000101u},
+    {'B', 0b101101101, 0b10001010100010101u},
+    {'C', 0b110101011, 0b10100010001000101u},
+    {'D', 0b111010111, 0b10101000100010101u},
+    {'E', 0b101000101, 0u}};
 
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
                       int32_t orientation_deg, DecodedSymbol &out_symbol) {
     const size_t first_bar = starts_with_bar ? 0 : 1;
-    if (first_bar == 0 || runs.size() < first_bar + 5 || runs.size() > first_bar + 12) {
+    if (first_bar == 0 || runs.size() < first_bar + 5 || runs.size() > first_bar + 15) {
         return false;
     }
 
@@ -33,25 +35,25 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         return false;
     }
 
-    uint16_t mask = 0;
+    uint32_t mask = 0;
     int bit_count = 0;
     for (size_t i = first_bar; i + 1 < runs.size(); ++i) {
         int count = (runs[i] + unit / 2) / unit;
-        if (count <= 0 || count > 4) {
+        if (count <= 0 || count > 6) {
             return false;
         }
         int bit = ((i - first_bar) % 2 == 0) ? 1 : 0;
         for (int k = 0; k < count; ++k) {
-            mask = static_cast<uint16_t>((mask << 1) | bit);
+            mask = (mask << 1) | static_cast<uint32_t>(bit);
             ++bit_count;
         }
     }
-    if (bit_count != 9) {
+    if (bit_count != 9 && bit_count != 17) {
         return false;
     }
 
     for (const auto &entry : kFimTable) {
-        if (entry.mask == mask) {
+        if ((bit_count == 9 && entry.mask9 == mask) || (bit_count == 17 && entry.mask17 == mask)) {
             out_symbol.format = BARCODE_FORMAT_FIM;
             out_symbol.text = std::string(1, entry.code);
             out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());

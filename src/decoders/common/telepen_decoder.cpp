@@ -52,7 +52,7 @@ bool decode_telepen_bits(const std::vector<int32_t> &runs, size_t start_idx, int
             return false;
         }
 
-        if (bit_pos == 8) {
+        if (bit_pos >= 8) {
             if (!check_even_parity(cur_byte)) {
                 return false;
             }
@@ -62,13 +62,22 @@ bool decode_telepen_bits(const std::vector<int32_t> &runs, size_t start_idx, int
                 return false;
             }
             if (bytes.size() >= 3 && ch == 'z') {
+                if (bytes.size() >= 4) {
+                    int sum = 0;
+                    for (size_t k = 1; k + 2 < bytes.size(); ++k) {
+                        sum += bytes[k];
+                    }
+                    uint8_t expected_chk = static_cast<uint8_t>((127 - (sum % 127)) % 127);
+                    if (bytes[bytes.size() - 2] == expected_chk) {
+                        out_text.assign(bytes.begin() + 1, bytes.end() - 2);
+                        return !out_text.empty();
+                    }
+                }
                 out_text.assign(bytes.begin() + 1, bytes.end() - 1);
                 return !out_text.empty();
             }
             cur_byte = 0;
-            bit_pos = 0;
-        } else if (bit_pos > 8) {
-            return false;
+            bit_pos -= 8;
         }
     }
     return false;

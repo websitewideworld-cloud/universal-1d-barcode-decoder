@@ -217,7 +217,10 @@ def _draw_rl_node(node: object, draw: object, scale: float, height: int) -> None
 def generate_reportlab_gray(rl_name: str, payload: str) -> Optional[tuple[bytes, int, int]]:
     if createBarcodeDrawing is None or Image is None or ImageDraw is None or np is None:
         return None
-    d = createBarcodeDrawing(rl_name, value=payload, barHeight=60, quiet=True)
+    kw = {"barHeight": 60, "quiet": True}
+    if rl_name == "MSI":
+        kw["checksum"] = 1
+    d = createBarcodeDrawing(rl_name, value=payload, **kw)
     scale = 6.0
     w = max(1, int(round(d.width * scale)))
     h = max(1, int(round(d.height * scale)))
