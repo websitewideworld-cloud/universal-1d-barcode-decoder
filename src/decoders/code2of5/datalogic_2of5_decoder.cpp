@@ -41,6 +41,11 @@ int match_2of5_bars(const int32_t *runs) {
     if (wide_count != 2) {
         return -1;
     }
+    for (int i = 0; i < 4; ++i) {
+        if (runs[i * 2 + 1] <= 0 || runs[i * 2 + 1] > threshold) {
+            return -1;
+        }
+    }
     for (int d = 0; d < 10; ++d) {
         if (k2of5DigitMasks[d] == mask) {
             return d;

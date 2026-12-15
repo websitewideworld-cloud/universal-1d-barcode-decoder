@@ -7,7 +7,8 @@
 /* Codabar for "A1B" ('A'=0011010, '1'=0000110, 'B'=0101001) */
 static void render_codabar_1(uint8_t *buf, int32_t width, int32_t height, int32_t scale,
                              int reverse) {
-    const int widths[] = {10, 1, 1, 3, 3, 1, 3, 1, 1, 1, 1, 1, 1, 3, 3, 1, 1, 1, 3, 1, 3, 1, 1, 3, 10};
+    const int widths[] = {10, 1, 1, 3, 3, 1, 3, 1, 1, 1, 1, 1, 1,
+                          3,  3, 1, 1, 1, 3, 1, 3, 1, 1, 3, 10};
     const int n = (int)(sizeof(widths) / sizeof(widths[0]));
     memset(buf, 255, (size_t)(width * height));
 

@@ -19,9 +19,7 @@ constexpr CodabarEntry kCodabarTable[20] = {
     {'-', 0b0001100}, {'$', 0b0011000}, {':', 0b1000101}, {'/', 0b1010001}, {'.', 0b1010100},
     {'+', 0b0010101}, {'A', 0b0011010}, {'B', 0b0101001}, {'C', 0b0001011}, {'D', 0b0001110}};
 
-bool is_start_stop(char ch) {
-    return ch == 'A' || ch == 'B' || ch == 'C' || ch == 'D';
-}
+bool is_start_stop(char ch) { return ch == 'A' || ch == 'B' || ch == 'C' || ch == 'D'; }
 
 char match_codabar_char(const int32_t *runs) {
     int32_t min_r = runs[0];
