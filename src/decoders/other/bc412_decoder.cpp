@@ -37,6 +37,15 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     if (chars < 1 || pos + 4 != runs.size()) {
         return false;
     }
+    for (int i = 0; i < 3; ++i) {
+        if (runs[pos + i] <= 0 ||
+            std::max(runs[pos + i], unit) * 2 > std::min(runs[pos + i], unit) * 3) {
+            return false;
+        }
+    }
+    if (runs[pos + 3] < unit * 3) {
+        return false;
+    }
 
     out_symbol.format = BARCODE_FORMAT_BC412;
     out_symbol.text = std::to_string(chars);
