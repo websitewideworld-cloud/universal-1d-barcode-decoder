@@ -20,9 +20,9 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         if (start_idx > first_bar && runs[start_idx - 1] < runs[start_idx] * 3) {
             continue;
         }
-        int32_t unit = std::min({runs[start_idx], runs[start_idx + 1], runs[start_idx + 2]});
-        int32_t max_g = std::max({runs[start_idx], runs[start_idx + 1], runs[start_idx + 2]});
-        if (unit <= 0 || max_g * 2 > unit * 3) {
+        int32_t unit = std::min(runs[start_idx], runs[start_idx + 1]);
+        int32_t max_g = std::max(runs[start_idx], runs[start_idx + 1]);
+        if (unit <= 0 || max_g * 2 > unit * 3 || runs[start_idx + 2] < unit) {
             continue;
         }
 
