@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure CMake
-        run: cmake -B build -DBARCODE_BUILD_EXAMPLES=ON -DBARCODE_BUILD_TESTS=ON -DBARCODE_BUILD_SHARED=ON
+        run: cmake -B build -DBARCODE_BUILD_EXAMPLES=ON -DBARCODE_BUILD_TESTS=ON -DBARCODE_BUILD_SHARED=ON -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON
 
       - name: Build
         run: cmake --build build --config Release
