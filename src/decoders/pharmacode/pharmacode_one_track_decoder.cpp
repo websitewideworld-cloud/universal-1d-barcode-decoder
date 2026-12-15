@@ -53,7 +53,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     }
 
     if (bar_count < 2 || bar_count > 5 || runs.size() > 11 || max_space > min_space * 2 ||
-        max_bar > min_bar * 3) {
+        max_bar > min_bar * 3 || min_space * 2 > min_bar * 3) {
         return false;
     }
 
