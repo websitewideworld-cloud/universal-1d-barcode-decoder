@@ -54,6 +54,11 @@ add_library(universal_1d_barcode_decoder
     src/decoders/pharmacode/pharmacode_two_track_decoder.cpp
     src/decoders/common/gs1_128_decoder.cpp
     src/decoders/code2of5/itf14_decoder.cpp
+    src/decoders/common/ean_addon_decoder.cpp
+    src/decoders/code2of5/itf_variants_decoder.cpp
+    src/decoders/code2of5/industrial_2of5_decoder.cpp
+    src/decoders/common/databar_variants_decoder.cpp
+    src/decoders/common/codablock_f_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -139,4 +144,8 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_batch6 tests/unit/test_batch6.c)
     target_link_libraries(test_batch6 PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_batch6 COMMAND test_batch6)
+
+    add_executable(test_batch7 tests/unit/test_batch7.c)
+    target_link_libraries(test_batch7 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_batch7 COMMAND test_batch7)
 endif()

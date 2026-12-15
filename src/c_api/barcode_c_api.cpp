@@ -3,11 +3,14 @@
 #include "../decoders/code11/code11_decoder.hpp"
 #include "../decoders/code2of5/datalogic_2of5_decoder.hpp"
 #include "../decoders/code2of5/iata_2of5_decoder.hpp"
+#include "../decoders/code2of5/industrial_2of5_decoder.hpp"
 #include "../decoders/code2of5/itf14_decoder.hpp"
 #include "../decoders/code2of5/itf_decoder.hpp"
+#include "../decoders/code2of5/itf_variants_decoder.hpp"
 #include "../decoders/code2of5/matrix_2of5_decoder.hpp"
 #include "../decoders/code2of5/standard_2of5_decoder.hpp"
 #include "../decoders/common/codabar_decoder.hpp"
+#include "../decoders/common/codablock_f_decoder.hpp"
 #include "../decoders/common/code128_decoder.hpp"
 #include "../decoders/common/code39_decoder.hpp"
 #include "../decoders/common/code93_decoder.hpp"
@@ -15,7 +18,9 @@
 #include "../decoders/common/databar_limited_decoder.hpp"
 #include "../decoders/common/databar_omni_decoder.hpp"
 #include "../decoders/common/databar_stacked_decoder.hpp"
+#include "../decoders/common/databar_variants_decoder.hpp"
 #include "../decoders/common/decoder_interface.hpp"
+#include "../decoders/common/ean_addon_decoder.hpp"
 #include "../decoders/common/ean_upc_decoder.hpp"
 #include "../decoders/common/gs1_128_decoder.hpp"
 #include "../decoders/common/telepen_decoder.hpp"
@@ -216,6 +221,22 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::PharmacodeTwoTrackDecoder>());
         engine->decoders.push_back(std::make_unique<barcode::Gs1128Decoder>());
         engine->decoders.push_back(std::make_unique<barcode::Itf14Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::EanAddonDecoder>(BARCODE_FORMAT_EAN_2));
+        engine->decoders.push_back(std::make_unique<barcode::EanAddonDecoder>(BARCODE_FORMAT_EAN_5));
+        engine->decoders.push_back(
+            std::make_unique<barcode::ItfVariantDecoder>(BARCODE_FORMAT_ITF_6));
+        engine->decoders.push_back(
+            std::make_unique<barcode::ItfVariantDecoder>(BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE));
+        engine->decoders.push_back(
+            std::make_unique<barcode::ItfVariantDecoder>(BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE));
+        engine->decoders.push_back(std::make_unique<barcode::Industrial2of5Decoder>());
+        engine->decoders.push_back(
+            std::make_unique<barcode::DataBarVariantDecoder>(BARCODE_FORMAT_GS1_DATABAR_TRUNCATED));
+        engine->decoders.push_back(std::make_unique<barcode::DataBarVariantDecoder>(
+            BARCODE_FORMAT_GS1_DATABAR_STACKED_OMNI));
+        engine->decoders.push_back(std::make_unique<barcode::DataBarVariantDecoder>(
+            BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED));
+        engine->decoders.push_back(std::make_unique<barcode::CodablockFDecoder>());
     }
     return engine;
 }
@@ -311,6 +332,16 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_PHARMACODE_TWO_TRACK,
         BARCODE_FORMAT_GS1_128,
         BARCODE_FORMAT_ITF_14,
+        BARCODE_FORMAT_EAN_2,
+        BARCODE_FORMAT_EAN_5,
+        BARCODE_FORMAT_ITF_6,
+        BARCODE_FORMAT_GS1_DATABAR_TRUNCATED,
+        BARCODE_FORMAT_GS1_DATABAR_STACKED_OMNI,
+        BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED,
+        BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE,
+        BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE,
+        BARCODE_FORMAT_CODE_2_OF_5_INDUSTRIAL,
+        BARCODE_FORMAT_CODABLOCK_F,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {
