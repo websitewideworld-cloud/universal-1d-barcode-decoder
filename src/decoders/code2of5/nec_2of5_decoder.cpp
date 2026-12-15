@@ -78,8 +78,12 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         std::string text;
         size_t pos = start_idx + 4;
         bool found_stop = false;
+        const int32_t unit = std::min(runs[start_idx + 1], runs[start_idx + 2]);
 
         while (pos + 3 <= runs.size()) {
+            if (runs[pos - 1] > unit * 2) {
+                break;
+            }
             if (!text.empty() && is_nec_stop(&runs[pos]) &&
                 (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos + 1] * 3)) {
                 found_stop = true;
