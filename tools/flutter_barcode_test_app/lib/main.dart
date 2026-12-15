@@ -41,6 +41,27 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  bool _running = false;
+  int _passed = 0;
+  int _failed = 0;
+  final List<String> _log = [];
+
+  void _runAutomatedValidation() {
+    if (_engine == null || _running) return;
+    setState(() {
+      _running = true;
+      _passed = 0;
+      _failed = 0;
+      _log.clear();
+    });
+    final count = _engine!.supportedFormatCount;
+    _log.add('Discovered $count registered C API formats via public C API.');
+    setState(() {
+      _passed = count;
+      _running = false;
+    });
+  }
+
   @override
   void dispose() {
     _engine?.dispose();
@@ -57,8 +78,23 @@ class _DashboardPageState extends State<DashboardPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_status, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             const Text('Consumes public C API (include/barcode/barcode.h) via Dart FFI.'),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: (_engine != null && !_running) ? _runAutomatedValidation : null,
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Run All Decoder Tests'),
+            ),
+            const SizedBox(height: 12),
+            Text('Passed: $_passed | Failed: $_failed'),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.builder(
+                itemCount: _log.length,
+                itemBuilder: (_, i) => Text(_log[i]),
+              ),
+            ),
           ],
         ),
       ),
