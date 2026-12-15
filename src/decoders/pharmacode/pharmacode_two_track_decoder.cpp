@@ -16,13 +16,16 @@ bool PharmacodeTwoTrackDecoder::decode_image(const GrayImageView &view,
 
     uint32_t value = 0;
     uint32_t pow3 = 1;
+    bool has_half_bar = false;
     for (size_t i = bars.size(); i > 0; --i) {
         BarState st = bars[i - 1];
         uint32_t digit = 0;
         if (st == BarState::Descender) {
             digit = 1;
+            has_half_bar = true;
         } else if (st == BarState::Ascender) {
             digit = 2;
+            has_half_bar = true;
         } else if (st == BarState::Full) {
             digit = 3;
         } else {
@@ -31,7 +34,7 @@ bool PharmacodeTwoTrackDecoder::decode_image(const GrayImageView &view,
         value += digit * pow3;
         pow3 *= 3;
     }
-    if (value < 4 || value > 64570080) {
+    if (!has_half_bar || value < 4 || value > 64570080) {
         return false;
     }
 
