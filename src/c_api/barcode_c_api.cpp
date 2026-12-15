@@ -10,16 +10,26 @@
 #include "../decoders/common/code128_decoder.hpp"
 #include "../decoders/common/code39_decoder.hpp"
 #include "../decoders/common/code93_decoder.hpp"
+#include "../decoders/common/databar_limited_decoder.hpp"
 #include "../decoders/common/databar_omni_decoder.hpp"
 #include "../decoders/common/decoder_interface.hpp"
 #include "../decoders/common/ean_upc_decoder.hpp"
 #include "../decoders/common/telepen_decoder.hpp"
 #include "../decoders/msi/msi_decoder.hpp"
+#include "../decoders/msi/uk_plessey_decoder.hpp"
+#include "../decoders/other/bc412_decoder.hpp"
+#include "../decoders/other/channel_code_decoder.hpp"
 #include "../decoders/other/code32_decoder.hpp"
 #include "../decoders/other/dx_film_edge_decoder.hpp"
+#include "../decoders/other/flattermarken_decoder.hpp"
 #include "../decoders/other/pzn_decoder.hpp"
 #include "../decoders/pharmacode/pharmacode_one_track_decoder.hpp"
+#include "../decoders/postal/auspost_decoder.hpp"
 #include "../decoders/postal/fim_decoder.hpp"
+#include "../decoders/postal/kix_decoder.hpp"
+#include "../decoders/postal/planet_decoder.hpp"
+#include "../decoders/postal/postnet_decoder.hpp"
+#include "../decoders/postal/rm4scc_decoder.hpp"
 #include "../detection/scanline.hpp"
 #include "../image/gray_image.hpp"
 
@@ -44,6 +54,13 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
     auto *list = new (std::nothrow) barcode_result_list_t();
     if (!list) {
         return BARCODE_STATUS_OUT_OF_MEMORY;
+    }
+
+    for (const auto &decoder : engine->decoders) {
+        barcode::DecodedSymbol sym;
+        if (decoder->decode_image(view, sym)) {
+            list->storage.push_back(std::move(sym));
+        }
     }
 
     std::vector<int32_t> runs;
@@ -153,6 +170,16 @@ barcode_engine_t *barcode_engine_create(void) {
         engine->decoders.push_back(std::make_unique<barcode::FimDecoder>());
         engine->decoders.push_back(std::make_unique<barcode::Code32Decoder>());
         engine->decoders.push_back(std::make_unique<barcode::PznDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::DataBarLimitedDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::UkPlesseyDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::ChannelCodeDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::FlattermarkenDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Bc412Decoder>());
+        engine->decoders.push_back(std::make_unique<barcode::PostnetDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::PlanetDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::Rm4sccDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::KixDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::AusPostDecoder>());
     }
     return engine;
 }
@@ -228,6 +255,16 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_FIM,
         BARCODE_FORMAT_CODE_32,
         BARCODE_FORMAT_PZN,
+        BARCODE_FORMAT_GS1_DATABAR_LIMITED,
+        BARCODE_FORMAT_UK_PLESSEY,
+        BARCODE_FORMAT_CHANNEL_CODE,
+        BARCODE_FORMAT_FLATTERMARKEN,
+        BARCODE_FORMAT_BC412,
+        BARCODE_FORMAT_POSTNET,
+        BARCODE_FORMAT_USPS_PLANET,
+        BARCODE_FORMAT_ROYAL_MAIL_RM4SCC,
+        BARCODE_FORMAT_DUTCH_POST_KIX,
+        BARCODE_FORMAT_AUSTRALIA_POST_STANDARD,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {

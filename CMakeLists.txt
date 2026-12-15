@@ -14,6 +14,7 @@ add_library(universal_1d_barcode_decoder
     src/c_api/barcode_c_api.cpp
     src/image/gray_image.cpp
     src/detection/scanline.cpp
+    src/detection/postal_sampler.cpp
     src/decoders/common/code128_decoder.cpp
     src/decoders/common/code39_decoder.cpp
     src/decoders/common/code93_decoder.cpp
@@ -33,6 +34,16 @@ add_library(universal_1d_barcode_decoder
     src/decoders/postal/fim_decoder.cpp
     src/decoders/other/code32_decoder.cpp
     src/decoders/other/pzn_decoder.cpp
+    src/decoders/common/databar_limited_decoder.cpp
+    src/decoders/msi/uk_plessey_decoder.cpp
+    src/decoders/other/channel_code_decoder.cpp
+    src/decoders/other/flattermarken_decoder.cpp
+    src/decoders/other/bc412_decoder.cpp
+    src/decoders/postal/postnet_decoder.cpp
+    src/decoders/postal/planet_decoder.cpp
+    src/decoders/postal/rm4scc_decoder.cpp
+    src/decoders/postal/kix_decoder.cpp
+    src/decoders/postal/auspost_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 
@@ -110,4 +121,8 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_batch4 tests/unit/test_batch4.c)
     target_link_libraries(test_batch4 PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_batch4 COMMAND test_batch4)
+
+    add_executable(test_batch5 tests/unit/test_batch5.c)
+    target_link_libraries(test_batch5 PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_batch5 COMMAND test_batch5)
 endif()
