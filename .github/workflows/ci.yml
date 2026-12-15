@@ -32,7 +32,7 @@ jobs:
 
       - name: Run Automated C API Validation
         run: |
-          python -m pip install --quiet zxing-cpp numpy reportlab pillow
+          python -m pip install --quiet zxing-cpp numpy reportlab pillow rlPyCairo
           python tools/barcode_validation/run_validation.py --all
 
       - name: Upload test logs on failure
