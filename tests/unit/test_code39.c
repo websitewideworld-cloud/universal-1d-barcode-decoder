@@ -7,16 +7,8 @@
 /* Renders Code 39 "*A1*" with narrow=1, wide=3, inter-char space=1 */
 static void render_code39_a1(uint8_t *buf, int32_t width, int32_t height, int32_t scale,
                              int reverse) {
-    const int widths[] = {
-        /* Quiet zone */ 10,
-        /* '*' (010010100) */ 1, 3, 1, 1, 3, 1, 3, 1, 1,
-        /* inter-char */ 1,
-        /* 'A' (100001001) */ 3, 1, 1, 1, 1, 3, 1, 1, 3,
-        /* inter-char */ 1,
-        /* '1' (100100001) */ 3, 1, 1, 3, 1, 1, 1, 1, 3,
-        /* inter-char */ 1,
-        /* '*' (010010100) */ 1, 3, 1, 1, 3, 1, 3, 1, 1,
-        /* Quiet zone */ 10};
+    const int widths[] = {10, 1, 3, 1, 1, 3, 1, 3, 1, 1, 1, 3, 1, 1, 1, 1, 3, 1, 1, 3, 1,
+                          3,  1, 1, 3, 1, 1, 1, 1, 3, 1, 1, 3, 1, 1, 3, 1, 3, 1, 1, 10};
     const int n = (int)(sizeof(widths) / sizeof(widths[0]));
     memset(buf, 255, (size_t)(width * height));
 

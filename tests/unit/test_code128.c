@@ -162,11 +162,31 @@ static int load_pgm(const char *path, uint8_t **pixels, int32_t *width, int32_t 
 
     char magic[3] = {0};
     int max_value = 0;
-    if (fscanf(file, "%2s %d %d %d", magic, width, height, &max_value) != 4) {
+    if (fscanf(file, "%2s", magic) != 1 || strcmp(magic, "P5") != 0) {
         fclose(file);
         return 0;
     }
-    if (strcmp(magic, "P5") != 0 || max_value != 255 || *width <= 0 || *height <= 0) {
+    int vals[3] = {0, 0, 0};
+    for (int i = 0; i < 3; ++i) {
+        int c;
+        while ((c = fgetc(file)) != EOF) {
+            if (c == '#') {
+                while ((c = fgetc(file)) != EOF && c != '\n') {
+                }
+            } else if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
+                ungetc(c, file);
+                break;
+            }
+        }
+        if (fscanf(file, "%d", &vals[i]) != 1) {
+            fclose(file);
+            return 0;
+        }
+    }
+    *width = vals[0];
+    *height = vals[1];
+    max_value = vals[2];
+    if (max_value != 255 || *width <= 0 || *height <= 0) {
         fclose(file);
         return 0;
     }
