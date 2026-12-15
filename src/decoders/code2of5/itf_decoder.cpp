@@ -71,7 +71,7 @@ bool is_itf_start(const int32_t *runs) {
         min_r = std::min(min_r, runs[i]);
         max_r = std::max(max_r, runs[i]);
     }
-    return min_r > 0 && max_r <= min_r * 2;
+    return min_r > 0 && max_r * 2 <= min_r * 3;
 }
 
 bool is_itf_stop(const int32_t *runs) {
