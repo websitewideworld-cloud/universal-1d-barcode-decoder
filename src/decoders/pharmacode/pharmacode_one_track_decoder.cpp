@@ -52,11 +52,11 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         pos += 2;
     }
 
-    if (bar_count < 2 || bar_count > 16 || max_space > min_space * 2) {
+    if (bar_count < 2 || bar_count > 16 || max_space > min_space * 2 || max_bar > min_bar * 3) {
         return false;
     }
 
-    const int32_t threshold = (max_bar > min_bar * 2) ? ((min_bar + max_bar) / 2) : (min_bar * 2);
+    const int32_t threshold = (max_bar >= min_bar * 2) ? ((min_bar + max_bar) / 2) : (min_bar * 2);
     uint32_t value = 0;
     for (size_t i = 0; i < bar_count; ++i) {
         int32_t b = runs[first_bar + (bar_count - 1 - i) * 2];

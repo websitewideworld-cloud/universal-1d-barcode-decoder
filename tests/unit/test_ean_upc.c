@@ -30,7 +30,8 @@ int main(void) {
         uint8_t img[120 * 16];
         render_runs(img, 120, 16, widths, (int)(sizeof(widths) / sizeof(widths[0])));
         barcode_result_list_t *results = NULL;
-        assert(barcode_engine_decode_gray(engine, img, 120, 16, 120, &results) == BARCODE_STATUS_OK);
+        assert(barcode_engine_decode_gray(engine, img, 120, 16, 120, &results) ==
+               BARCODE_STATUS_OK);
         assert(barcode_engine_get_result_count(results) == 1);
         barcode_result_t res;
         assert(barcode_engine_get_result(results, 0, &res) == BARCODE_STATUS_OK);
@@ -41,12 +42,13 @@ int main(void) {
 
     /* UPC-E: "01234565" (ns=0, check=5 -> parity 100110 -> G,L,L,G,G,L for 1,2,3,4,5,6) */
     {
-        const int widths[] = {10, 1, 1, 1, 1, 2, 2, 2, 2, 1, 2, 2, 1, 4, 1, 1, 2, 3, 1,
-                              1,  1, 3, 2, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 10};
+        const int widths[] = {10, 1, 1, 1, 1, 2, 2, 2, 2, 1, 2, 2, 1, 4, 1, 1, 2, 3,
+                              1,  1, 1, 3, 2, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 10};
         uint8_t img[100 * 16];
         render_runs(img, 100, 16, widths, (int)(sizeof(widths) / sizeof(widths[0])));
         barcode_result_list_t *results = NULL;
-        assert(barcode_engine_decode_gray(engine, img, 100, 16, 100, &results) == BARCODE_STATUS_OK);
+        assert(barcode_engine_decode_gray(engine, img, 100, 16, 100, &results) ==
+               BARCODE_STATUS_OK);
         assert(barcode_engine_get_result_count(results) == 1);
         barcode_result_t res;
         assert(barcode_engine_get_result(results, 0, &res) == BARCODE_STATUS_OK);

@@ -25,7 +25,8 @@ int main(void) {
 
     /* MSI Plessey: "1" with Luhn check digit "8" -> "18" */
     {
-        const int widths[] = {10, 2, 1, 1, 2, 1, 2, 1, 2, 2, 1, 2, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1, 10};
+        const int widths[] = {10, 2, 1, 1, 2, 1, 2, 1, 2, 2, 1, 2,
+                              1,  1, 2, 1, 2, 1, 2, 1, 2, 1, 10};
         uint8_t img[80 * 16];
         render_runs(img, 80, 16, widths, (int)(sizeof(widths) / sizeof(widths[0])));
         barcode_result_list_t *results = NULL;

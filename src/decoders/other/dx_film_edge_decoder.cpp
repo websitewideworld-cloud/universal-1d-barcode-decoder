@@ -42,7 +42,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
             }
         }
 
-        if (bits.size() < 12) {
+        if (bits.size() != 12 && bits.size() != 18) {
             continue;
         }
         // Check start 101 and stop 101
