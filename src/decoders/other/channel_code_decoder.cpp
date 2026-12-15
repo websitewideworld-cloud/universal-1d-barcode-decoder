@@ -20,13 +20,13 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     if (unit <= 0 || runs.back() < unit * 3) {
         return false;
     }
-    for (int i = 1; i <= 4; ++i) {
+    for (int i = 1; i <= 5; ++i) {
         if (runs[i] <= 0 || std::max(runs[i], unit) * 2 > std::min(runs[i], unit) * 3) {
             return false;
         }
     }
 
-    const size_t data_runs = runs.size() - 5;
+    const size_t data_runs = runs.size() - 6;
     if (data_runs % 2 != 0) {
         return false;
     }

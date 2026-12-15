@@ -62,6 +62,22 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
             list->storage.push_back(std::move(sym));
         }
     }
+    if (!list->storage.empty()) {
+        list->items.reserve(list->storage.size());
+        for (const auto &sym : list->storage) {
+            barcode_result_t item{};
+            item.format = sym.format;
+            item.payload = sym.payload.empty() ? nullptr : sym.payload.data();
+            item.payload_length = sym.payload.size();
+            item.text = sym.text.c_str();
+            item.orientation_degrees = sym.orientation_degrees;
+            item.bounding_box = sym.bounding_box;
+            item.decoder_id = sym.decoder_id.c_str();
+            list->items.push_back(item);
+        }
+        *out_results = list;
+        return BARCODE_STATUS_OK;
+    }
 
     std::vector<int32_t> runs;
     const int32_t step = std::max<int32_t>(1, view.height / 16);
