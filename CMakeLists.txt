@@ -9,8 +9,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(BARCODE_BUILD_EXAMPLES "Build C API examples" ON)
 option(BARCODE_BUILD_TESTS "Build unit and integration tests" ON)
+option(BARCODE_BUILD_SHARED "Build shared library for FFI/mobile" OFF)
 
-add_library(universal_1d_barcode_decoder
+if(BARCODE_BUILD_SHARED)
+    set(BARCODE_LIB_TYPE SHARED)
+else()
+    set(BARCODE_LIB_TYPE STATIC)
+endif()
+
+add_library(universal_1d_barcode_decoder ${BARCODE_LIB_TYPE}
     src/c_api/barcode_c_api.cpp
     src/image/gray_image.cpp
     src/detection/scanline.cpp
