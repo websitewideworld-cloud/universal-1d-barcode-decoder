@@ -179,8 +179,8 @@ ZINT_GENERATORS: dict[str, tuple[int, list[str]]] = {
     "BARCODE_FORMAT_DUTCH_POST_KIX": (90, ["1234AB"]),
     "BARCODE_FORMAT_DAFT": (93, ["DAFTDAFT"]),
     "BARCODE_FORMAT_DPD": (96, ["%000123456789012345678901234"]),
-    "BARCODE_FORMAT_HIBC_CODE39": (98, ["A123BJC5D6E71"]),
-    "BARCODE_FORMAT_HIBC_CODE128": (99, ["A123BJC5D6E71"]),
+    "BARCODE_FORMAT_HIBC_CODE39": (99, ["A123BJC5D6E71"]),
+    "BARCODE_FORMAT_HIBC_CODE128": (98, ["A123BJC5D6E71"]),
     "BARCODE_FORMAT_ROYAL_MAIL_MAILMARK": (121, ["01000000000000000000000000"]),
     "BARCODE_FORMAT_CODE_32": (129, ["12345678"]),
     "BARCODE_FORMAT_CHANNEL_CODE": (140, ["123"]),
@@ -401,6 +401,7 @@ def run_validation(lib_path: Optional[Path]) -> int:
                         or (name == "BARCODE_FORMAT_CODE_32" and decoded.startswith("A" + p) and len(decoded) == 10)
                         or (name == "BARCODE_FORMAT_PZN" and decoded.startswith("PZN -" + p) and len(decoded) == 13)
                         or (name == "BARCODE_FORMAT_LOGMARS" and decoded == p[:-1])
+                        or (name in ("BARCODE_FORMAT_HIBC_CODE39", "BARCODE_FORMAT_HIBC_CODE128") and decoded == "+" + p)
                         or (
                             name in ("BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE", "BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE")
                             and decoded.startswith(p)
