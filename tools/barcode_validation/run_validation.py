@@ -64,6 +64,17 @@ class FormatResult:
     avg_decode_ms: float
     final_status: str
     notes: str = ""
+    independent_generators: int = 0
+    rot180_passed: int = 0
+    oracle_agreements: int = 0
+
+
+REFERENCE_UNAVAILABLE_FORMATS = {
+    "BARCODE_FORMAT_POSTBAR_C10": "Proprietary Canada Post CPC 4-State tables/RS not published",
+    "BARCODE_FORMAT_POSTBAR_D22": "Proprietary Canada Post CPC 4-State tables/RS not published",
+    "BARCODE_FORMAT_POSTBAR_G12": "Proprietary Canada Post CPC 4-State tables/RS not published",
+    "BARCODE_FORMAT_UPU_ID_TAG": "Proprietary UPU S18/S48 4-State tables/RS not published",
+}
 
 
 def parse_c_api_formats(header_path: Path) -> list[tuple[str, int]]:
@@ -115,7 +126,10 @@ ZXING_GENERATORS: dict[str, tuple[str, list[str]]] = {
     "BARCODE_FORMAT_UPC_A": ("UPCA", ["036000291452", "012345678905"]),
     "BARCODE_FORMAT_UPC_E": ("UPCE", ["01234565", "04210007"]),
     "BARCODE_FORMAT_ITF": ("ITF", ["12345678", "001234567890"]),
+    "BARCODE_FORMAT_ITF_6": ("ITF", ["123457", "987653"]),
     "BARCODE_FORMAT_ITF_14": ("ITF14", ["00012345678905", "10012345678902"]),
+    "BARCODE_FORMAT_TRI_OPTIC": ("Code39", ["001234", "TAPE01"]),
+    "BARCODE_FORMAT_SWISS_POST": ("Code128", ["994212345612345678", "980000123456789012"]),
     "BARCODE_FORMAT_CODE_32": ("Code32", ["12345678"]),
     "BARCODE_FORMAT_PZN": ("PZN", ["1234567"]),
     "BARCODE_FORMAT_DX_FILM_EDGE": ("DXFilmEdge", ["62-9"]),
@@ -128,52 +142,74 @@ ZXING_GENERATORS: dict[str, tuple[str, list[str]]] = {
     "BARCODE_FORMAT_GS1_DATABAR_STACKED_OMNI": ("DataBarStkOmni", ["0100012345678905"]),
     "BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED": ("DataBarExpStk", ["(01)00012345678905"]),
     "BARCODE_FORMAT_ISBN_13": ("ISBN", ["9780306406157"]),
+    "BARCODE_FORMAT_ISSN": ("EAN13", ["9771234567003", "9770028083002"]),
     "BARCODE_FORMAT_JAN_13": ("EAN13", ["4901234567894"]),
 }
 
 # Mapping of C API format -> (zint symbology id, [payloads])
 ZINT_GENERATORS: dict[str, tuple[int, list[str]]] = {
-    "BARCODE_FORMAT_CODE_11": (1, ["123456", "987654"]),
-    "BARCODE_FORMAT_CODE_2_OF_5_STANDARD": (2, ["123456", "987654"]),
+    "BARCODE_FORMAT_CODE_11": (1, ["123456", "987654", "12345678901"]),
+    "BARCODE_FORMAT_CODE_2_OF_5_STANDARD": (7, ["123456", "987654"]),
     "BARCODE_FORMAT_ITF": (3, ["12345678", "001234567890"]),
+    "BARCODE_FORMAT_ITF_6": (3, ["123457", "987653"]),
     "BARCODE_FORMAT_CODE_2_OF_5_IATA": (4, ["123456", "987654"]),
     "BARCODE_FORMAT_CODE_2_OF_5_DATA_LOGIC": (6, ["123456", "987654"]),
+    "BARCODE_FORMAT_CHINA_POST": (6, ["12345678901", "98765432109"]),
     "BARCODE_FORMAT_CODE_2_OF_5_INDUSTRIAL": (7, ["123456", "987654"]),
     "BARCODE_FORMAT_CODE_39": (8, ["CODE39TEST", "ABC123"]),
+    "BARCODE_FORMAT_TRI_OPTIC": (8, ["001234", "TAPE01"]),
     "BARCODE_FORMAT_CODE_39_EXTENDED": (9, ["Hello123", "Test-39"]),
+    "BARCODE_FORMAT_EAN_8": (10, ["96385074", "12345670"]),
+    "BARCODE_FORMAT_EAN_2": (11, ["12", "45"]),
+    "BARCODE_FORMAT_EAN_5": (12, ["51295", "90000"]),
+    "BARCODE_FORMAT_EAN_13": (15, ["4006381333931", "5901234123457"]),
+    "BARCODE_FORMAT_ISSN": (15, ["9771234567003", "9770028083002"]),
+    "BARCODE_FORMAT_JAN_13": (15, ["4901234567894"]),
     "BARCODE_FORMAT_GS1_128": (16, ["[01]00012345678905"]),
     "BARCODE_FORMAT_CODABAR": (18, ["A123456B", "C9876D"]),
     "BARCODE_FORMAT_CODE_128": (20, ["HELLO128", "ABC-12345"]),
+    "BARCODE_FORMAT_SWISS_POST": (20, ["994212345612345678", "980000123456789012"]),
     "BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE": (21, ["1234567890123"]),
     "BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE": (22, ["12345678901"]),
     "BARCODE_FORMAT_CODE_16K": (23, ["CODE16KTEST"]),
     "BARCODE_FORMAT_CODE_49": (24, ["CODE49TEST"]),
     "BARCODE_FORMAT_CODE_93": (25, ["CODE93TEST"]),
+    "BARCODE_FORMAT_CODE_93_EXTENDED": (25, ["Hello93", "Test-93"]),
     "BARCODE_FORMAT_FLATTERMARKEN": (28, ["123456"]),
     "BARCODE_FORMAT_GS1_DATABAR_OMNIDIRECTIONAL": (29, ["0100012345678905"]),
+    "BARCODE_FORMAT_GS1_DATABAR_TRUNCATED": (29, ["0100012345678905"]),
     "BARCODE_FORMAT_GS1_DATABAR_LIMITED": (30, ["0100012345678905"]),
     "BARCODE_FORMAT_GS1_DATABAR_EXPANDED": (31, ["[01]00012345678905"]),
     "BARCODE_FORMAT_TELEPEN": (32, ["HELLO"]),
+    "BARCODE_FORMAT_UPC_A": (34, ["036000291452", "012345678905"]),
+    "BARCODE_FORMAT_UPC_E": (37, ["01234565", "04210007"]),
+    "BARCODE_FORMAT_MATRIX_2_OF_5": (2, ["123456", "987654"]),
     "BARCODE_FORMAT_POSTNET": (40, ["12345", "902101234"]),
     "BARCODE_FORMAT_BRAZILIAN_CEPNET": (40, ["12345678"]),
-    "BARCODE_FORMAT_MSI_PLESSEY": (47, ["1234567"]),
+    "BARCODE_FORMAT_MSI_PLESSEY": (47, ["1234567", "987654"]),
     "BARCODE_FORMAT_FIM": (49, ["A", "C"]),
     "BARCODE_FORMAT_LOGMARS": (50, ["LOGMARS1K"]),
     "BARCODE_FORMAT_PHARMACODE_ONE_TRACK": (51, ["1234", "9999"]),
     "BARCODE_FORMAT_PZN": (52, ["1234567"]),
     "BARCODE_FORMAT_PHARMACODE_TWO_TRACK": (53, ["12345"]),
     "BARCODE_FORMAT_AUSTRALIA_POST_STANDARD": (63, ["12345678"]),
-    "BARCODE_FORMAT_AUSTRALIA_POST_REPLY_PAID": (64, ["12345678"]),
-    "BARCODE_FORMAT_AUSTRALIA_POST_ROUTING": (65, ["12345678"]),
-    "BARCODE_FORMAT_AUSTRALIA_POST_REDIRECTION": (66, ["12345678"]),
+    "BARCODE_FORMAT_AUSTRALIA_POST_REPLY_PAID": (66, ["12345678"]),
+    "BARCODE_FORMAT_AUSTRALIA_POST_ROUTING": (67, ["12345678"]),
+    "BARCODE_FORMAT_AUSTRALIA_POST_REDIRECTION": (68, ["12345678"]),
+    "BARCODE_FORMAT_ISBN_13": (69, ["9780306406157"]),
     "BARCODE_FORMAT_ROYAL_MAIL_RM4SCC": (70, ["BX11LT1A"]),
+    "BARCODE_FORMAT_SINGAPORE_POST": (70, ["569933", "179098"]),
     "BARCODE_FORMAT_VIN": (73, ["1M8GDM9AXKP042788"]),
     "BARCODE_FORMAT_CODABLOCK_F": (74, ["CODABLOCKF"]),
     "BARCODE_FORMAT_JAPAN_POST": (76, ["1000001"]),
     "BARCODE_FORMAT_KOREA_POST": (77, ["123456"]),
+    "BARCODE_FORMAT_GS1_DATABAR_STACKED": (79, ["0100012345678905"]),
+    "BARCODE_FORMAT_GS1_DATABAR_STACKED_OMNI": (80, ["0100012345678905"]),
+    "BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED": (81, ["[01]00012345678905"]),
     "BARCODE_FORMAT_USPS_PLANET": (82, ["12345678901"]),
     "BARCODE_FORMAT_USPS_INTELLIGENT_MAIL": (85, ["01234567094987654321-01234567891"]),
     "BARCODE_FORMAT_PLESSEY": (86, ["123456"]),
+    "BARCODE_FORMAT_UK_PLESSEY": (86, ["123456", "ABCDEF"]),
     "BARCODE_FORMAT_TELEPEN_NUMERIC": (87, ["123456"]),
     "BARCODE_FORMAT_ITF_14": (89, ["00012345678905"]),
     "BARCODE_FORMAT_DUTCH_POST_KIX": (90, ["1234AB"]),
@@ -181,21 +217,45 @@ ZINT_GENERATORS: dict[str, tuple[int, list[str]]] = {
     "BARCODE_FORMAT_DPD": (96, ["%000123456789012345678901234"]),
     "BARCODE_FORMAT_HIBC_CODE39": (99, ["A123BJC5D6E71"]),
     "BARCODE_FORMAT_HIBC_CODE128": (98, ["A123BJC5D6E71"]),
-    "BARCODE_FORMAT_ROYAL_MAIL_MAILMARK": (121, ["01000000000000000000000000"]),
+    "BARCODE_FORMAT_ROYAL_MAIL_MAILMARK": (121, ["0110012345678EC1A1BB1A", "01100000112345678SW111AB1A"]),
     "BARCODE_FORMAT_CODE_32": (129, ["12345678"]),
     "BARCODE_FORMAT_CHANNEL_CODE": (140, ["123"]),
-    "BARCODE_FORMAT_BC412": (146, ["BC412"]),
+    "BARCODE_FORMAT_BC412": (146, ["BC41207", "IBM1234"]),
+}
+
+ZINT_CASE_ARGS: dict[tuple[str, int], list[str]] = {
+    ("BARCODE_FORMAT_CODE_11", 0): ["--vers=1"],
+    ("BARCODE_FORMAT_CODE_11", 1): ["--vers=1"],
+    ("BARCODE_FORMAT_MSI_PLESSEY", 0): ["--vers=1"],
+    ("BARCODE_FORMAT_MSI_PLESSEY", 1): ["--vers=3"],
+    ("BARCODE_FORMAT_GS1_DATABAR_TRUNCATED", 0): ["--height=13"],
 }
 
 
 REPORTLAB_GENERATORS: dict[str, tuple[str, list[str]]] = {
     "BARCODE_FORMAT_CODE_11": ("Code11", ["123456", "987654"]),
+    "BARCODE_FORMAT_CODE_39": ("Standard39", ["CODE39TEST", "ABC123"]),
+    "BARCODE_FORMAT_TRI_OPTIC": ("Standard39", ["001234", "TAPE01"]),
     "BARCODE_FORMAT_CODE_39_EXTENDED": ("Extended39", ["Hello123", "Test-39"]),
+    "BARCODE_FORMAT_CODE_93": ("Standard93", ["CODE93TEST", "123456"]),
     "BARCODE_FORMAT_CODE_93_EXTENDED": ("Extended93", ["Hello93", "Test-93"]),
-    "BARCODE_FORMAT_MSI_PLESSEY": ("MSI", ["1234321", "9876789"]),
+    "BARCODE_FORMAT_CODE_128": ("Code128", ["HELLO128", "ABC-12345"]),
+    "BARCODE_FORMAT_SWISS_POST": ("Code128", ["994212345612345678"]),
+    "BARCODE_FORMAT_CODABAR": ("Codabar", ["A123456B", "C9876D"]),
+    "BARCODE_FORMAT_ITF": ("I2of5", ["12345678"]),
+    "BARCODE_FORMAT_ITF_6": ("I2of5", ["123457", "987653"]),
+    "BARCODE_FORMAT_ITF_14": ("I2of5", ["00012345678905"]),
+    "BARCODE_FORMAT_MSI_PLESSEY": ("MSI", ["123321", "456654"]),
     "BARCODE_FORMAT_POSTNET": ("POSTNET", ["12345", "902101234"]),
+    "BARCODE_FORMAT_USPS_INTELLIGENT_MAIL": ("USPS_4State", ["01234567094987654321-01234567891"]),
     "BARCODE_FORMAT_FIM": ("FIM", ["A", "C"]),
     "BARCODE_FORMAT_EAN_5": ("EAN5", ["51295", "90000"]),
+    "BARCODE_FORMAT_EAN_8": ("EAN8", ["96385074"]),
+    "BARCODE_FORMAT_EAN_13": ("EAN13", ["4006381333931"]),
+    "BARCODE_FORMAT_ISSN": ("EAN13", ["9771234567003"]),
+    "BARCODE_FORMAT_JAN_13": ("EAN13", ["4901234567894"]),
+    "BARCODE_FORMAT_ISBN_13": ("ISBN", ["9780306406157"]),
+    "BARCODE_FORMAT_UPC_A": ("UPCA", ["036000291452"]),
 }
 
 
@@ -217,10 +277,16 @@ def _draw_rl_node(node: object, draw: object, scale: float, height: int) -> None
 def generate_reportlab_gray(rl_name: str, payload: str) -> Optional[tuple[bytes, int, int]]:
     if createBarcodeDrawing is None or Image is None or ImageDraw is None or np is None:
         return None
-    kw = {"barHeight": 60, "quiet": True}
-    if rl_name == "MSI":
-        kw["checksum"] = 1
-    d = createBarcodeDrawing(rl_name, value=payload, **kw)
+    if rl_name == "USPS_4State":
+        parts = payload.split("-", 1)
+        d = createBarcodeDrawing(rl_name, value=parts[0], routing=parts[1] if len(parts) > 1 else "")
+    else:
+        kw: dict[str, object] = {"barHeight": 60, "quiet": True}
+        if rl_name == "MSI":
+            kw["checksum"] = 1
+        elif rl_name in ("I2of5", "Standard39", "Extended39"):
+            kw["checksum"] = 0
+        d = createBarcodeDrawing(rl_name, value=payload, **kw)
     scale = 6.0
     w = max(1, int(round(d.width * scale)))
     h = max(1, int(round(d.height * scale)))
@@ -228,21 +294,39 @@ def generate_reportlab_gray(rl_name: str, payload: str) -> Optional[tuple[bytes,
     draw = ImageDraw.Draw(img)
     for item in d.contents:
         _draw_rl_node(item, draw, scale, h)
-    arr = np.asarray(img, dtype=np.uint8)
-    return arr.tobytes(), w, h
+    arr = np.pad(np.asarray(img, dtype=np.uint8), pad_width=12, mode="constant", constant_values=255)
+    ph, pw = arr.shape
+    return arr.tobytes(), pw, ph
 
 
-def generate_zint_gray(zint_id: int, payload: str) -> Optional[tuple[bytes, int, int]]:
+def query_zint_supported_ids() -> set[int]:
+    zint_bin = shutil.which("zint")
+    if zint_bin is None:
+        return set()
+    proc = subprocess.run([zint_bin, "-t"], capture_output=True, text=True)
+    if proc.returncode != 0:
+        return set()
+    supported: set[int] = set()
+    for line in proc.stdout.splitlines():
+        m = re.match(r"^\s*(\d+)\s*:", line)
+        if m:
+            supported.add(int(m.group(1)))
+    return supported
+
+
+def generate_zint_gray(
+    zint_id: int, payload: str, extra_args: Optional[list[str]] = None
+) -> Optional[tuple[bytes, int, int]]:
     zint_bin = shutil.which("zint")
     if zint_bin is None or Image is None or np is None:
         return None
     with tempfile.TemporaryDirectory() as td:
         out_bmp = Path(td) / "out.bmp"
-        proc = subprocess.run(
-            [zint_bin, "-b", str(zint_id), "-d", payload, "--filetype=BMP", "-o", str(out_bmp)],
-            capture_output=True,
-            text=True,
-        )
+        cmd = [zint_bin, "-b", str(zint_id), "-d", payload]
+        if extra_args:
+            cmd.extend(extra_args)
+        cmd.extend(["--filetype=BMP", "-o", str(out_bmp)])
+        proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode != 0 or not out_bmp.exists():
             return None
         pil_img = Image.open(out_bmp).convert("L")
@@ -257,12 +341,35 @@ def generate_zxing_gray(fmt_name: str, payload: str) -> Optional[tuple[bytes, in
     zfmt = getattr(zxingcpp.BarcodeFormat, fmt_name, None)
     if zfmt is None:
         return None
-    img = zxingcpp.write_barcode(zfmt, payload, width=320, height=80)
+    if hasattr(zxingcpp, "create_barcode") and hasattr(zxingcpp, "write_barcode_to_image"):
+        bc = zxingcpp.create_barcode(payload, zfmt)
+        sc = 4 if fmt_name in ("DataBarStk", "DataBarStkOmni", "DataBarExpStk", "DXFilmEdge") else 3
+        img = zxingcpp.write_barcode_to_image(bc, scale=sc)
+    else:
+        img = zxingcpp.write_barcode(zfmt, payload, width=320, height=80)
     arr = np.asarray(img, dtype=np.uint8)
     if arr.ndim == 3:
         arr = arr[:, :, 0]
     h, w = arr.shape
     return arr.tobytes(), w, h
+
+
+def load_pgm_gray(pgm_path: Path) -> Optional[tuple[bytes, int, int]]:
+    raw = pgm_path.read_bytes()
+    idx = 0
+    tokens: list[str] = []
+    while len(tokens) < 4 and idx < len(raw):
+        while idx < len(raw) and chr(raw[idx]).isspace():
+            idx += 1
+        start = idx
+        while idx < len(raw) and not chr(raw[idx]).isspace():
+            idx += 1
+        tokens.append(raw[start:idx].decode("ascii"))
+    if len(tokens) != 4 or tokens[0] != "P5":
+        return None
+    idx += 1
+    w, h = int(tokens[1]), int(tokens[2])
+    return raw[idx : idx + w * h], w, h
 
 
 class BarcodeRect(ctypes.Structure):
@@ -309,7 +416,103 @@ def bind_c_api(lib: ctypes.CDLL) -> None:
     lib.barcode_engine_free_results.argtypes = [ctypes.c_void_p]
 
 
-def run_validation(lib_path: Optional[Path]) -> int:
+def payload_matches(name: str, decoded: str, expected: str) -> bool:
+    if decoded == expected:
+        return True
+    if name == "BARCODE_FORMAT_CODABAR" and len(expected) >= 2 and decoded == expected[1:-1]:
+        return True
+    if name in (
+        "BARCODE_FORMAT_GS1_128",
+        "BARCODE_FORMAT_GS1_DATABAR_EXPANDED",
+        "BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED",
+    ):
+        clean = expected.replace("(", "").replace(")", "").replace("[", "").replace("]", "")
+        if decoded == clean:
+            return True
+    if name == "BARCODE_FORMAT_CODE_39_EXTENDED" and (
+        decoded == expected or (len(decoded) == len(expected) + 1 and decoded[:-1] == expected)
+    ):
+        return True
+    if name == "BARCODE_FORMAT_CODE_32" and decoded.startswith("A" + expected) and len(decoded) == 10:
+        return True
+    if name == "BARCODE_FORMAT_PZN" and decoded.startswith("PZN -" + expected) and len(decoded) == 13:
+        return True
+    if name == "BARCODE_FORMAT_LOGMARS" and decoded == expected[:-1]:
+        return True
+    if name in ("BARCODE_FORMAT_HIBC_CODE39", "BARCODE_FORMAT_HIBC_CODE128") and decoded == "+" + expected:
+        return True
+    if name in ("BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE", "BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE"):
+        if decoded.startswith(expected) and len(decoded) == len(expected) + 1:
+            return True
+    if name == "BARCODE_FORMAT_ROYAL_MAIL_MAILMARK" and decoded.rstrip() == expected.rstrip():
+        return True
+    return False
+
+
+def decode_buffer(
+    lib: ctypes.CDLL, engine: ctypes.c_void_p, gray_bytes: bytes, w: int, h: int
+) -> list[tuple[int, str]]:
+    buf = (ctypes.c_uint8 * len(gray_bytes)).from_buffer_copy(gray_bytes)
+    results_ptr = ctypes.c_void_p()
+    rc = lib.barcode_engine_decode_gray(engine, buf, w, h, w, ctypes.byref(results_ptr))
+    if rc != 0 or not results_ptr:
+        return []
+    out: list[tuple[int, str]] = []
+    count = lib.barcode_engine_get_result_count(results_ptr)
+    for idx in range(count):
+        res = BarcodeResultNative()
+        if lib.barcode_engine_get_result(results_ptr, idx, ctypes.byref(res)) == 0:
+            decoded = res.text.decode("utf-8", errors="replace") if res.text else ""
+            out.append((int(res.format), decoded))
+    lib.barcode_engine_free_results(results_ptr)
+    return out
+
+
+def run_negative_safety_checks(lib: ctypes.CDLL, engine: ctypes.c_void_p) -> list[str]:
+    errors: list[str] = []
+    blank = bytes([255] * (64 * 32))
+    if decode_buffer(lib, engine, blank, 64, 32):
+        errors.append("Blank white 64x32 image produced false positive")
+    black = bytes([0] * (64 * 32))
+    if decode_buffer(lib, engine, black, 64, 32):
+        errors.append("Solid black 64x32 image produced false positive")
+    tiny = bytes([128])
+    if decode_buffer(lib, engine, tiny, 1, 1):
+        errors.append("1x1 image produced false positive")
+    if np is not None:
+        rng = np.random.default_rng(42)
+        noise = rng.integers(0, 256, size=(48, 128), dtype=np.uint8)
+        if decode_buffer(lib, engine, noise.tobytes(), 128, 48):
+            errors.append("Random noise 128x48 image produced false positive")
+    return errors
+
+
+def load_dart_manifests(extra_dirs: list[Path]) -> dict[str, list[tuple[str, str, bytes, int, int]]]:
+    loaded: dict[str, list[tuple[str, str, bytes, int, int]]] = {}
+    for d in extra_dirs:
+        for mf_name in ("dart_manifest.json", "manifest.json"):
+            mf = d / mf_name
+            if not mf.exists():
+                continue
+            for item in json.loads(mf.read_text(encoding="utf-8")):
+                pgm = d / item["fn"]
+                if not pgm.exists():
+                    continue
+                g = load_pgm_gray(pgm)
+                if g is None:
+                    continue
+                gbytes, w, h = g
+                loaded.setdefault(item["name"], []).append(
+                    (item["gen"], item["payload"], gbytes, w, h)
+                )
+    return loaded
+
+
+def run_validation(
+    lib_path: Optional[Path],
+    extra_dirs: Optional[list[Path]] = None,
+    export_flutter: bool = True,
+) -> int:
     formats = parse_c_api_formats(TYPES_H)
     lib = None
     engine = None
@@ -318,42 +521,70 @@ def run_validation(lib_path: Optional[Path]) -> int:
         bind_c_api(lib)
         engine = lib.barcode_engine_create()
 
+    zint_supported = query_zint_supported_ids()
+    dart_cases = load_dart_manifests(extra_dirs or [])
     results: list[FormatResult] = []
-    zint_available = shutil.which("zint") is not None
+    flutter_candidates: dict[str, tuple[int, str, bytes, int, int, str]] = {}
+
     for name, cid in formats:
-        gen_info = ZXING_GENERATORS.get(name)
-        rl_info = REPORTLAB_GENERATORS.get(name)
-        zint_info = ZINT_GENERATORS.get(name) if zint_available else None
-        if gen_info is None and rl_info is None and zint_info is None:
+        # Collect all available independent generators for this format
+        # Each case: (gen_family, gen_label, payload, lazy_fn)
+        cases: list[tuple[str, str, str, object]] = []
+
+        if name in ZXING_GENERATORS and zxingcpp is not None and np is not None:
+            zfmt_name, payloads = ZXING_GENERATORS[name]
+            for p in payloads:
+                cases.append(
+                    ("zxing-cpp", f"zxing-cpp:{zfmt_name}", p, lambda zn=zfmt_name, pl=p: generate_zxing_gray(zn, pl))
+                )
+
+        if name in REPORTLAB_GENERATORS and createBarcodeDrawing is not None:
+            rl_name, payloads = REPORTLAB_GENERATORS[name]
+            for p in payloads:
+                cases.append(
+                    ("reportlab", f"reportlab:{rl_name}", p, lambda rn=rl_name, pl=p: generate_reportlab_gray(rn, pl))
+                )
+
+        if name in ZINT_GENERATORS and zint_supported:
+            zid, payloads = ZINT_GENERATORS[name]
+            if zid in zint_supported:
+                for p_idx, p in enumerate(payloads):
+                    extra = ZINT_CASE_ARGS.get((name, p_idx))
+                    cases.append(
+                        ("zint", f"zint:{zid}", p, lambda zi=zid, pl=p, ex=extra: generate_zint_gray(zi, pl, ex))
+                    )
+
+        for gen_label, p, gbytes, w, h in dart_cases.get(name, []):
+            fam = gen_label.split(":", 1)[0]
+            cases.append((fam, gen_label, p, lambda gb=gbytes, ww=w, hh=h: (gb, ww, hh)))
+
+        if not cases:
+            if name in REFERENCE_UNAVAILABLE_FORMATS:
+                status = "REFERENCE_UNAVAILABLE"
+                notes = REFERENCE_UNAVAILABLE_FORMATS[name]
+            else:
+                status = "GENERATOR_UNAVAILABLE"
+                notes = "No independent generator available in current environment"
             results.append(
                 FormatResult(
                     name=name,
                     c_api_id=cid,
-                    decoder_exists=True,
+                    decoder_exists=(status != "REFERENCE_UNAVAILABLE"),
                     generator_available=False,
                     generator_name="none",
                     image_tests=0,
                     passed=0,
                     failed=0,
                     avg_decode_ms=0.0,
-                    final_status="GENERATOR_UNAVAILABLE",
-                    notes="No independent generator configured in Python harness",
+                    final_status=status,
+                    notes=notes,
                 )
             )
             continue
 
-        if gen_info is not None:
-            zfmt_name, payloads = gen_info
-            gen_label = f"zxing-cpp:{zfmt_name}"
-            gen_fn = lambda p, zn=zfmt_name: generate_zxing_gray(zn, p)
-        elif rl_info is not None:
-            rl_name, payloads = rl_info
-            gen_label = f"reportlab:{rl_name}"
-            gen_fn = lambda p, rn=rl_name: generate_reportlab_gray(rn, p)
-        else:
-            zid, payloads = zint_info  # type: ignore[misc]
-            gen_label = f"zint:{zid}"
-            gen_fn = lambda p, zi=zid: generate_zint_gray(zi, p)
+        used_labels = sorted({lbl for _, lbl, _, _ in cases})
+        used_families = len({fam for fam, _, _, _ in cases})
+        gen_summary = ", ".join(used_labels)
 
         if lib is None:
             results.append(
@@ -362,139 +593,172 @@ def run_validation(lib_path: Optional[Path]) -> int:
                     c_api_id=cid,
                     decoder_exists=True,
                     generator_available=True,
-                    generator_name=gen_label,
+                    generator_name=gen_summary,
                     image_tests=0,
                     passed=0,
                     failed=0,
                     avg_decode_ms=0.0,
                     final_status="IMPLEMENTED_NOT_VERIFIED",
                     notes="Native shared library not found in build/",
+                    independent_generators=used_families,
                 )
             )
             continue
 
-        # Native library loaded: run image tests through public C API
         passed = 0
         failed = 0
+        rot180_ok = 0
+        oracle_ok = 0
         t0 = time.perf_counter()
-        for p in payloads:
-            gen = gen_fn(p)
+
+        for fam, gen_label, p, gen_fn in cases:
+            gen = gen_fn()  # type: ignore[operator]
             if gen is None:
                 failed += 1
+                print(f"  FAIL {name} [{gen_label}] payload='{p}' -> generator failed")
                 continue
             gray_bytes, w, h = gen
-            buf = (ctypes.c_uint8 * len(gray_bytes)).from_buffer_copy(gray_bytes)
-            results_ptr = ctypes.c_void_p()
-            rc = lib.barcode_engine_decode_gray(engine, buf, w, h, w, ctypes.byref(results_ptr))
-            if rc != 0 or not results_ptr:
-                failed += 1
-                continue
-            count = lib.barcode_engine_get_result_count(results_ptr)
-            matched = False
-            got_desc = []
-            for idx in range(count):
-                res = BarcodeResultNative()
-                if lib.barcode_engine_get_result(results_ptr, idx, ctypes.byref(res)) == 0:
-                    decoded = res.text.decode("utf-8", errors="replace") if res.text else ""
-                    got_desc.append(f"{res.format}:'{decoded}'")
-                    expected_match = (
-                        decoded == p
-                        or (name == "BARCODE_FORMAT_CODABAR" and len(p) >= 2 and decoded == p[1:-1])
-                        or (name == "BARCODE_FORMAT_GS1_128" and decoded == p.replace("[", "").replace("]", ""))
-                        or (name == "BARCODE_FORMAT_CODE_32" and decoded.startswith("A" + p) and len(decoded) == 10)
-                        or (name == "BARCODE_FORMAT_PZN" and decoded.startswith("PZN -" + p) and len(decoded) == 13)
-                        or (name == "BARCODE_FORMAT_LOGMARS" and decoded == p[:-1])
-                        or (name in ("BARCODE_FORMAT_HIBC_CODE39", "BARCODE_FORMAT_HIBC_CODE128") and decoded == "+" + p)
-                        or (
-                            name in ("BARCODE_FORMAT_DEUTSCHE_POST_IDENTCODE", "BARCODE_FORMAT_DEUTSCHE_POST_LEITCODE")
-                            and decoded.startswith(p)
-                            and len(decoded) == len(p) + 1
-                        )
-                    )
-                    if res.format == cid and expected_match:
-                        matched = True
-                        break
-            lib.barcode_engine_free_results(results_ptr)
+            decoded_list = decode_buffer(lib, engine, gray_bytes, w, h)
+            matched = any(f == cid and payload_matches(name, txt, p) for f, txt in decoded_list)
+
+            # Differential oracle check with ZXing-C++ reader (informational only)
+            if zxingcpp is not None and np is not None:
+                arr = np.frombuffer(gray_bytes, dtype=np.uint8).reshape((h, w))
+                zx_reads = zxingcpp.read_barcodes(arr)
+                if any(payload_matches(name, r.text, p) for r in zx_reads):
+                    oracle_ok += 1
+
             if matched:
                 passed += 1
+                if name not in flutter_candidates:
+                    flutter_candidates[name] = (cid, p, gray_bytes, w, h, gen_label)
+                if np is not None:
+                    arr = np.frombuffer(gray_bytes, dtype=np.uint8).reshape((h, w))
+                    rot = np.ascontiguousarray(np.rot90(arr, 2))
+                    rot_list = decode_buffer(lib, engine, rot.tobytes(), rot.shape[1], rot.shape[0])
+                    if any(f == cid and payload_matches(name, txt, p) for f, txt in rot_list):
+                        rot180_ok += 1
             else:
                 failed += 1
-                print(f"  FAIL {name} payload='{p}' (w={w},h={h}) -> got=[{', '.join(got_desc)}]")
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0 / max(1, len(payloads))
-        status = "VERIFIED_MULTIPLE" if passed > 1 and failed == 0 else ("VERIFIED" if passed == 1 and failed == 0 else "FAILED")
+                got_desc = ", ".join(f"{f}:'{txt}'" for f, txt in decoded_list)
+                print(f"  FAIL {name} [{gen_label}] payload='{p}' (w={w},h={h}) -> got=[{got_desc}]")
+
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0 / max(1, len(cases))
+        if failed > 0 and passed > 0:
+            status = "PARTIAL"
+        elif failed > 0:
+            status = "FAILED"
+        elif used_families >= 2:
+            status = "VERIFIED_MULTI_GEN"
+        elif passed > 1:
+            status = "VERIFIED_MULTIPLE"
+        else:
+            status = "VERIFIED"
+
         results.append(
             FormatResult(
                 name=name,
                 c_api_id=cid,
                 decoder_exists=True,
                 generator_available=True,
-                generator_name=gen_label,
-                image_tests=len(payloads),
+                generator_name=gen_summary,
+                image_tests=len(cases),
                 passed=passed,
                 failed=failed,
                 avg_decode_ms=round(elapsed_ms, 3),
                 final_status=status,
+                notes=f"gens={used_families}, rot180={rot180_ok}/{len(cases)}, zxing_oracle={oracle_ok}/{len(cases)}",
+                independent_generators=used_families,
+                rot180_passed=rot180_ok,
+                oracle_agreements=oracle_ok,
             )
         )
 
+    neg_errors: list[str] = []
     if lib is not None and engine:
+        neg_errors = run_negative_safety_checks(lib, engine)
         lib.barcode_engine_destroy(engine)
+        for err in neg_errors:
+            print(f"  NEGATIVE CHECK FAIL: {err}")
 
-    # Export compact grayscale fixtures for Flutter FFI validation
-    if zxingcpp is not None and np is not None:
+    if export_flutter and flutter_candidates:
         fixtures = []
-        for name, cid in formats:
-            gen_info = ZXING_GENERATORS.get(name)
-            if gen_info is None:
+        for name, _cid in formats:
+            cand = flutter_candidates.get(name)
+            if cand is None:
                 continue
-            zfmt_name, payloads = gen_info
-            for p in payloads[:1]:
-                gen = generate_zxing_gray(zfmt_name, p)
-                if gen is not None:
-                    gbytes, w, h = gen
-                    fixtures.append({
-                        "name": name,
-                        "c_api_id": cid,
-                        "expected": p,
-                        "width": w,
-                        "height": h,
-                        "gray_b64": base64.b64encode(gbytes).decode("ascii"),
-                    })
+            cid, exp, gbytes, w, h, gen_label = cand
+            fixtures.append({
+                "name": name,
+                "c_api_id": cid,
+                "expected": exp,
+                "generator": gen_label,
+                "width": w,
+                "height": h,
+                "gray_b64": base64.b64encode(gbytes).decode("ascii"),
+            })
         FLUTTER_FIXTURES.parent.mkdir(parents=True, exist_ok=True)
         FLUTTER_FIXTURES.write_text(json.dumps(fixtures), encoding="utf-8")
 
     RESULTS_JSON.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_JSON.write_text(json.dumps([asdict(r) for r in results], indent=2), encoding="utf-8")
 
-    # Write Markdown report
+    passed_fmts = sum(1 for r in results if r.failed == 0 and r.passed > 0)
+    multi_gen_fmts = sum(1 for r in results if r.failed == 0 and r.independent_generators >= 2)
+    failed_fmts = sum(1 for r in results if r.failed > 0)
+    unavail_fmts = sum(1 for r in results if not r.generator_available)
+
     lines = [
         "# Complete Decoder Validation Report",
         "",
         f"- **Registered C API formats**: {len(results)}",
+        f"- **Passing formats**: {passed_fmts} ({multi_gen_fmts} with >=2 independent generators)",
+        f"- **Failing formats**: {failed_fmts}",
+        f"- **Generator / Reference unavailable**: {unavail_fmts}",
+        f"- **Negative buffer/noise checks**: {'PASS (0 false positives)' if not neg_errors else 'FAIL'}",
         f"- **Native library**: `{lib_path}`" if lib_path else "- **Native library**: Not built in `build/`",
         "",
-        "| Barcode format | C API ID | Decoder exists | Generator available | Image tests | Passed | Failed | Final status |",
-        "|---|---|---|---|---:|---:|---:|---|",
+        "| Barcode format | C API ID | Generators | Tests | Passed | Failed | Final status | Notes |",
+        "|---|---|---|---:|---:|---:|---|---|",
     ]
     for r in results:
         lines.append(
-            f"| `{r.name}` | {r.c_api_id} | {'Yes' if r.decoder_exists else 'No'} | "
-            f"{r.generator_name if r.generator_available else 'No'} | {r.image_tests} | {r.passed} | {r.failed} | {r.final_status} |"
+            f"| `{r.name}` | {r.c_api_id} | "
+            f"{r.generator_name if r.generator_available else 'None'} | {r.image_tests} | {r.passed} | {r.failed} | {r.final_status} | {r.notes} |"
         )
     REPORT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
     for r in results:
         if r.failed > 0 or r.passed > 0:
-            print(f"[{r.final_status}] {r.name}: passed={r.passed} failed={r.failed} {r.notes}")
-    print(f"Validated {len(results)} formats -> {RESULTS_JSON} and {REPORT_MD}")
-    return 1 if any(r.failed > 0 for r in results) else 0
+            print(f"[{r.final_status}] {r.name}: passed={r.passed}/{r.image_tests} ({r.notes})")
+    print(
+        f"Validated {len(results)} formats: passing={passed_fmts} (multi_gen={multi_gen_fmts}), "
+        f"failing={failed_fmts}, unavailable={unavail_fmts}, neg_errors={len(neg_errors)} -> {RESULTS_JSON}"
+    )
+    return 1 if (any(r.failed > 0 for r in results) or neg_errors) else 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run automated 1D barcode decoder validation.")
     parser.add_argument("--all", action="store_true", help="Validate all registered C API formats")
     parser.add_argument("--lib", type=Path, default=None, help="Path to compiled shared library")
+    parser.add_argument(
+        "--extra-dir",
+        type=Path,
+        action="append",
+        default=[],
+        help="Optional directory with dart_manifest.json or manifest.json + PGM fixtures",
+    )
+    parser.add_argument(
+        "--no-export-flutter",
+        action="store_true",
+        help="Do not overwrite tools/flutter_barcode_test_app/assets/validation_fixtures.json",
+    )
     args = parser.parse_args()
-    return run_validation(find_shared_library(args.lib))
+    return run_validation(
+        find_shared_library(args.lib),
+        extra_dirs=args.extra_dir,
+        export_flutter=not args.no_export_flutter,
+    )
 
 
 if __name__ == "__main__":

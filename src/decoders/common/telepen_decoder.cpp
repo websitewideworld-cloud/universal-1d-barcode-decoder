@@ -30,7 +30,11 @@ bool decode_telepen_bits(const std::vector<int32_t> &runs, size_t start_idx, int
         bool wide_bar = runs[i] > threshold;
         bool wide_space = runs[i + 1] > threshold;
 
-        if (!wide_bar && !wide_space) {
+        if (bit_pos == 7 && !wide_bar && wide_space && !in_zero_pair && cur_byte == 0x7Au &&
+            runs[i + 1] >= unit * 5) {
+            cur_byte |= 0x80u;
+            bit_pos = 8;
+        } else if (!wide_bar && !wide_space) {
             cur_byte |= static_cast<uint8_t>(1u << bit_pos++);
         } else if (wide_bar && !wide_space) {
             if (in_zero_pair) {

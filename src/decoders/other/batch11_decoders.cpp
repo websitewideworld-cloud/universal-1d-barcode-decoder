@@ -5,6 +5,8 @@
 #include "../common/ean_upc_decoder.hpp"
 #include "../msi/uk_plessey_decoder.hpp"
 
+#include <algorithm>
+#include <cstdint>
 #include <string>
 
 namespace barcode {
@@ -60,15 +62,67 @@ bool Batch11Decoder::decode_scanline(const std::vector<int32_t> &runs, bool star
 }
 
 bool Batch11Decoder::decode_image(const GrayImageView &view, DecodedSymbol &out_symbol) const {
-    if (target_format_ != BARCODE_FORMAT_DAFT) {
+    if (target_format_ != BARCODE_FORMAT_DAFT || !view.is_valid() || view.height < 6 ||
+        view.width < 10) {
         return false;
     }
     auto bars = sample_postal_bars(view);
-    // DAFT: generic 4-state carrier/debug symbology (18..30 bars, distinct from
-    // KIX/POSTNET/RM4SCC)
-    if (bars.size() != 20) {
+    if (bars.size() < 4 || bars.size() > 576) {
         return false;
     }
+    // Verify uniform bar and gap pitch on center tracker row so non-postal 1D barcodes never match
+    int32_t min_y = view.height;
+    int32_t max_y = -1;
+    for (int32_t y = 0; y < view.height; ++y) {
+        const uint8_t *row = view.row(y);
+        for (int32_t x = 0; x < view.width; ++x) {
+            if (row[x] < 128) {
+                min_y = std::min(min_y, y);
+                max_y = std::max(max_y, y);
+            }
+        }
+    }
+    if (max_y <= min_y + 4) {
+        return false;
+    }
+    const int32_t mid_y = min_y + (max_y - min_y + 1) / 2;
+    const uint8_t *mid = view.row(mid_y);
+    const uint8_t *mid_prev = view.row(mid_y - 1);
+    const uint8_t *mid_next = view.row(mid_y + 1);
+    int32_t min_bw = view.width;
+    int32_t max_bw = 0;
+    int32_t min_sp = view.width;
+    int32_t max_sp = 0;
+    int32_t prev_end = -1;
+    for (int32_t x = 0; x < view.width;) {
+        if (mid[x] >= 128) {
+            ++x;
+            continue;
+        }
+        int32_t s = x;
+        while (x < view.width && mid[x] < 128) {
+            ++x;
+        }
+        const int32_t cx = (s + x - 1) / 2;
+        if (mid_prev[cx] >= 128 || mid_next[cx] >= 128) {
+            return false;
+        }
+        min_bw = std::min(min_bw, x - s);
+        max_bw = std::max(max_bw, x - s);
+        if (prev_end >= 0) {
+            const int32_t gx = (prev_end + s - 1) / 2;
+            if (mid_prev[gx] < 128 || mid_next[gx] < 128) {
+                return false;
+            }
+            min_sp = std::min(min_sp, s - prev_end);
+            max_sp = std::max(max_sp, s - prev_end);
+        }
+        prev_end = x;
+    }
+    if (min_bw <= 0 || max_bw > min_bw * 2 || max_sp > min_sp * 2) {
+        return false;
+    }
+
     std::string text;
     bool has_half = false;
     for (BarState st : bars) {

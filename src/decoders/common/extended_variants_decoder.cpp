@@ -7,17 +7,64 @@
 #include <string>
 
 namespace barcode {
+namespace {
+
+int hibc_mod43_val(char c) {
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'A' && c <= 'Z') {
+        return 10 + (c - 'A');
+    }
+    switch (c) {
+    case '-':
+        return 36;
+    case '.':
+        return 37;
+    case ' ':
+        return 38;
+    case '$':
+        return 39;
+    case '/':
+        return 40;
+    case '+':
+        return 41;
+    case '%':
+        return 42;
+    default:
+        return -1;
+    }
+}
+
+bool verify_hibc_mod43(const std::string &s) {
+    if (s.size() < 3 || s[0] != '+') {
+        return false;
+    }
+    int sum = 0;
+    for (size_t i = 0; i + 1 < s.size(); ++i) {
+        int v = hibc_mod43_val(s[i]);
+        if (v < 0) {
+            return false;
+        }
+        sum += v;
+    }
+    return (sum % 43) == hibc_mod43_val(s.back());
+}
+
+} // namespace
 
 bool ExtendedVariantDecoder::decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
                                              int32_t row_y, DecodedSymbol &out_symbol) const {
     if (target_format_ == BARCODE_FORMAT_HIBC_CODE128) {
         Code128Decoder c128;
         DecodedSymbol tmp;
-        if (!c128.decode_scanline(runs, starts_with_bar, row_y, tmp) || tmp.text.size() < 3 ||
-            tmp.text[0] != '+') {
+        if (!c128.decode_scanline(runs, starts_with_bar, row_y, tmp) ||
+            !verify_hibc_mod43(tmp.text)) {
             return false;
         }
         out_symbol = tmp;
+        out_symbol.text = tmp.text.substr(0, tmp.text.size() - 1);
+        out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
         out_symbol.format = BARCODE_FORMAT_HIBC_CODE128;
         out_symbol.decoder_id = "native_extended_variant";
         return true;

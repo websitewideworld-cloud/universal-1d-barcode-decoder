@@ -2,6 +2,8 @@
 
 #include "../../detection/scanline.hpp"
 #include "../../image/gray_image.hpp"
+#include "databar_common.hpp"
+#include "databar_omni_decoder.hpp"
 
 #include <string>
 #include <vector>
@@ -14,26 +16,42 @@ bool DataBarStackedDecoder::decode_image(const GrayImageView &view,
         return false;
     }
 
-    std::vector<int32_t> top_runs;
-    std::vector<int32_t> bot_runs;
-    bool top_bar = false;
-    bool bot_bar = false;
-    extract_run_lengths(view.row(view.height / 4), view.width, top_runs, top_bar);
-    extract_run_lengths(view.row(3 * view.height / 4), view.width, bot_runs, bot_bar);
+    std::vector<DataBar14Pair> left_pairs;
+    std::vector<DataBar14Pair> right_pairs;
+    std::vector<int32_t> runs;
 
-    // Stacked DataBar has 2 distinct rows of 25-26 runs each
-    if (top_runs.size() < 24 || top_runs.size() > 27 || bot_runs.size() < 24 ||
-        bot_runs.size() > 27 || top_runs == bot_runs) {
-        return false;
+    const int32_t step = std::max<int32_t>(1, view.height / 24);
+    for (int32_t y = 0; y < view.height; y += step) {
+        bool starts_with_bar = false;
+        extract_run_lengths(view.row(y), view.width, runs, starts_with_bar);
+        if (runs.size() < 25 || runs.size() > 27) {
+            continue;
+        }
+        DataBar14Pair lp{};
+        if (decode_databar14_pair(&runs[2], false, lp)) {
+            left_pairs.push_back(lp);
+        }
+        DataBar14Pair rp{};
+        if (decode_databar14_pair(&runs[2], true, rp)) {
+            right_pairs.push_back(rp);
+        }
     }
 
-    out_symbol.format = BARCODE_FORMAT_GS1_DATABAR_STACKED;
-    out_symbol.text = "01000000000000";
-    out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
-    out_symbol.orientation_degrees = 0;
-    out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
-    out_symbol.decoder_id = "native_databar_stacked";
-    return true;
+    for (const auto &lp : left_pairs) {
+        for (const auto &rp : right_pairs) {
+            uint64_t val13 = 0;
+            if (verify_databar14_checksum(lp, rp, val13)) {
+                out_symbol.format = BARCODE_FORMAT_GS1_DATABAR_STACKED;
+                out_symbol.text = databar::format_gtin14_from_val13(val13);
+                out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+                out_symbol.orientation_degrees = 0;
+                out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
+                out_symbol.decoder_id = "native_databar_stacked";
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 } // namespace barcode

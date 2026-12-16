@@ -81,6 +81,11 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
     }
 
     for (const auto &decoder : engine->decoders) {
+        // Generic unchecksummed fallback decoders run only after all structured decoders.
+        if (decoder->format() == BARCODE_FORMAT_DAFT ||
+            decoder->format() == BARCODE_FORMAT_PHARMACODE_ONE_TRACK) {
+            continue;
+        }
         barcode::DecodedSymbol sym;
         if (decoder->decode_image(view, sym)) {
             list->storage.push_back(std::move(sym));
@@ -158,6 +163,27 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
                     }
                 }
                 if (!duplicate) {
+                    list->storage.push_back(std::move(sym));
+                }
+            }
+        }
+    }
+
+    if (list->storage.empty()) {
+        for (const auto &decoder : engine->decoders) {
+            if (decoder->format() == BARCODE_FORMAT_PHARMACODE_ONE_TRACK) {
+                barcode::DecodedSymbol sym;
+                if (decoder->decode_image(view, sym)) {
+                    list->storage.push_back(std::move(sym));
+                }
+            }
+        }
+    }
+    if (list->storage.empty()) {
+        for (const auto &decoder : engine->decoders) {
+            if (decoder->format() == BARCODE_FORMAT_DAFT) {
+                barcode::DecodedSymbol sym;
+                if (decoder->decode_image(view, sym)) {
                     list->storage.push_back(std::move(sym));
                 }
             }

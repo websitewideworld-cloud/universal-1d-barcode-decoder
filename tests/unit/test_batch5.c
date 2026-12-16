@@ -61,9 +61,9 @@ int main(void) {
         barcode_engine_free_results(results);
     }
 
-    /* Australia Post 37-bar */
+    /* Australia Post 37-bar: FCC 11 + DPID "12345678" with GF(64) RS parity */
     {
-        const char *bars = "FTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFT";
+        const char *bars = "ATFAFAFAFDAFAAADDFDADDTADDDTFAFTFTTAT";
         uint8_t img[160 * 24];
         render_postal(img, 160, 24, bars);
         barcode_result_list_t *results = NULL;
@@ -73,7 +73,7 @@ int main(void) {
         barcode_result_t res;
         assert(barcode_engine_get_result(results, 0, &res) == BARCODE_STATUS_OK);
         assert(res.format == BARCODE_FORMAT_AUSTRALIA_POST_STANDARD);
-        assert(strcmp(res.text, "AUSPOST37") == 0);
+        assert(strcmp(res.text, "12345678") == 0);
         barcode_engine_free_results(results);
     }
 

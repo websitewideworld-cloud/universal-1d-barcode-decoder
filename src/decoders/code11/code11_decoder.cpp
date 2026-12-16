@@ -49,7 +49,7 @@ char match_code11_char(const int32_t *runs) {
 
 int code11_val(char ch) { return (ch == '-') ? 10 : (ch - '0'); }
 
-bool verify_code11_checksum(const std::string &chars) {
+bool verify_code11_c_only(const std::string &chars) {
     if (chars.size() < 2) {
         return false;
     }
@@ -63,6 +63,33 @@ bool verify_code11_checksum(const std::string &chars) {
         }
     }
     return (sum % 11) == code11_val(chars.back());
+}
+
+bool verify_code11_c_and_k(const std::string &chars) {
+    if (chars.size() < 3) {
+        return false;
+    }
+    const size_t data_len = chars.size() - 2;
+    int c_sum = 0;
+    int weight = 1;
+    for (size_t i = data_len; i > 0; --i) {
+        c_sum += code11_val(chars[i - 1]) * weight;
+        if (++weight > 10) {
+            weight = 1;
+        }
+    }
+    if ((c_sum % 11) != code11_val(chars[data_len])) {
+        return false;
+    }
+    int k_sum = 0;
+    weight = 1;
+    for (size_t i = data_len + 1; i > 0; --i) {
+        k_sum += code11_val(chars[i - 1]) * weight;
+        if (++weight > 9) {
+            weight = 1;
+        }
+    }
+    return (k_sum % 11) == code11_val(chars.back());
 }
 
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
@@ -91,7 +118,9 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
                 break;
             }
             if (ch == '*') {
-                if (pos + 5 == runs.size() || runs[pos + 5] >= runs[pos] * 2) {
+                int32_t stop_min = *std::min_element(&runs[pos], &runs[pos + 5]);
+                if (pos + 5 == runs.size() || pos + 6 == runs.size() ||
+                    runs[pos + 5] >= stop_min * 2) {
                     found_stop = true;
                     break;
                 }
@@ -101,12 +130,26 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
             pos += 6;
         }
 
-        if (!found_stop || !verify_code11_checksum(chars)) {
+        if (!found_stop || chars.size() < 2) {
+            continue;
+        }
+
+        std::string payload;
+        if (chars.size() >= 13) {
+            if (!verify_code11_c_and_k(chars)) {
+                continue;
+            }
+            payload = chars.substr(0, chars.size() - 2);
+        } else if (verify_code11_c_only(chars)) {
+            payload = chars.substr(0, chars.size() - 1);
+        } else if (verify_code11_c_and_k(chars)) {
+            payload = chars.substr(0, chars.size() - 2);
+        } else {
             continue;
         }
 
         out_symbol.format = BARCODE_FORMAT_CODE_11;
-        out_symbol.text = chars.substr(0, chars.size() - 1);
+        out_symbol.text = std::move(payload);
         out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
         out_symbol.orientation_degrees = orientation_deg;
         out_symbol.bounding_box = barcode_rect_t{0, row_y, 0, 1};

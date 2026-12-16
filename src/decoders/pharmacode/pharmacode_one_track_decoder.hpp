@@ -11,8 +11,12 @@ class PharmacodeOneTrackDecoder final : public OneDDecoder {
 
     const char *decoder_id() const override { return "native_pharmacode_1t"; }
 
-    bool decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
-                         DecodedSymbol &out_symbol) const override;
+    bool decode_scanline(const std::vector<int32_t> & /*runs*/, bool /*starts_with_bar*/,
+                         int32_t /*row_y*/, DecodedSymbol & /*out_symbol*/) const override {
+        return false;
+    }
+
+    bool decode_image(const GrayImageView &view, DecodedSymbol &out_symbol) const override;
 };
 
 } // namespace barcode

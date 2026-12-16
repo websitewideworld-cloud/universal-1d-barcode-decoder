@@ -27,39 +27,97 @@ constexpr uint8_t kEan13FirstDigit[10] = {0b000000, 0b001011, 0b001101, 0b001110
 constexpr uint8_t kUpcEParity[10] = {0b111000, 0b110100, 0b110010, 0b110001, 0b101100,
                                      0b100110, 0b100011, 0b101010, 0b101001, 0b100101};
 
-int match_4_elements(const int32_t *runs, const uint8_t table[10][4]) {
+int match_4_elements_score(const int32_t *runs, const uint8_t table[10][4], int32_t &out_score) {
     int32_t total = runs[0] + runs[1] + runs[2] + runs[3];
-    if (total < 4) {
+    if (runs[0] <= 0 || runs[1] <= 0 || runs[2] <= 0 || runs[3] <= 0 || total < 4) {
         return -1;
     }
+    const int32_t e01 = runs[0] + runs[1];
+    const int32_t e12 = runs[1] + runs[2];
+    const int32_t e23 = runs[2] + runs[3];
     int best = -1;
-    int32_t best_err = 1000000;
-    const int32_t max_err = total * 25 / 100;
+    int32_t best_score = 10000000;
+    const int32_t max_raw_err = total * 7 * 40 / 100;
+    const int32_t max_edge_err = total * 7 * 28 / 100;
     for (int d = 0; d < 10; ++d) {
-        int32_t err = 0;
+        int32_t raw_err = 0;
         for (int i = 0; i < 4; ++i) {
             int32_t expected = static_cast<int32_t>(table[d][i]) * total;
             int32_t actual = runs[i] * 7;
-            err += std::abs(actual - expected);
+            raw_err += std::abs(actual - expected);
         }
-        if (err < best_err && err <= max_err * 7) {
-            best_err = err;
-            best = d;
+        int32_t edge_err =
+            std::abs(e01 * 7 - static_cast<int32_t>(table[d][0] + table[d][1]) * total) +
+            std::abs(e12 * 7 - static_cast<int32_t>(table[d][1] + table[d][2]) * total) +
+            std::abs(e23 * 7 - static_cast<int32_t>(table[d][2] + table[d][3]) * total);
+        if (edge_err <= max_edge_err && raw_err <= max_raw_err) {
+            int32_t score = edge_err * 3 + raw_err;
+            if (score < best_score) {
+                best_score = score;
+                best = d;
+            }
         }
     }
+    out_score = best_score;
     return best;
 }
 
+int match_4_elements(const int32_t *runs, const uint8_t table[10][4]) {
+    int32_t dummy_score = 0;
+    return match_4_elements_score(runs, table, dummy_score);
+}
+
+int match_lg_element(const int32_t *runs, bool &is_g) {
+    int32_t score_l = 10000000;
+    int32_t score_g = 10000000;
+    int l = match_4_elements_score(runs, kLPatterns, score_l);
+    int g = match_4_elements_score(runs, kGPatterns, score_g);
+    if (l < 0 && g < 0) {
+        return -1;
+    }
+    if (g >= 0 && (l < 0 || score_g < score_l)) {
+        is_g = true;
+        return g;
+    }
+    is_g = false;
+    return l;
+}
+
 bool match_guard3(const int32_t *runs) {
-    int32_t min_r = std::min({runs[0], runs[1], runs[2]});
-    int32_t max_r = std::max({runs[0], runs[1], runs[2]});
-    return min_r > 0 && max_r * 2 <= min_r * 3;
+    if (runs[0] <= 0 || runs[1] <= 0 || runs[2] <= 0) {
+        return false;
+    }
+    const int32_t total = runs[0] + runs[1] + runs[2];
+    const int32_t p0 = runs[0] + runs[1];
+    const int32_t p1 = runs[1] + runs[2];
+    const int32_t max_r = std::max({runs[0], runs[1], runs[2]});
+    const int32_t min_r = std::min({runs[0], runs[1], runs[2]});
+    return max_r <= min_r * 3 && std::abs(p0 * 3 - total * 2) * 100 <= total * 2 * 35 &&
+           std::abs(p1 * 3 - total * 2) * 100 <= total * 2 * 35;
 }
 
 bool match_center5(const int32_t *runs) {
-    int32_t min_r = std::min({runs[0], runs[1], runs[2], runs[3], runs[4]});
-    int32_t max_r = std::max({runs[0], runs[1], runs[2], runs[3], runs[4]});
-    return min_r > 0 && max_r * 2 <= min_r * 3;
+    int32_t total = 0;
+    int32_t min_r = runs[0];
+    int32_t max_r = runs[0];
+    for (int i = 0; i < 5; ++i) {
+        if (runs[i] <= 0) {
+            return false;
+        }
+        total += runs[i];
+        min_r = std::min(min_r, runs[i]);
+        max_r = std::max(max_r, runs[i]);
+    }
+    if (max_r > min_r * 3) {
+        return false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        const int32_t pair = runs[i] + runs[i + 1];
+        if (std::abs(pair * 5 - total * 2) * 100 > total * 2 * 35) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool verify_upcean_checksum(const std::string &digits) {
@@ -85,21 +143,27 @@ bool decode_ean13_or_upca(const std::vector<int32_t> &runs, size_t start_idx,
         !match_guard3(&runs[start_idx + 56])) {
         return false;
     }
+    const int32_t start_tot = runs[start_idx] + runs[start_idx + 1] + runs[start_idx + 2];
+    const int32_t end_tot = runs[start_idx + 56] + runs[start_idx + 57] + runs[start_idx + 58];
+    if (end_tot * 2 < start_tot || end_tot > start_tot * 2) {
+        return false;
+    }
+    if (start_idx + 59 < runs.size() && runs[start_idx + 59] * 3 < start_tot * 4 + start_tot / 2) {
+        return false;
+    }
 
     std::string digits;
     uint8_t parity_mask = 0;
     for (int i = 0; i < 6; ++i) {
         const int32_t *el = &runs[start_idx + 3 + i * 4];
-        int l = match_4_elements(el, kLPatterns);
-        int g = match_4_elements(el, kGPatterns);
-        if (l < 0 && g < 0) {
+        bool is_g = false;
+        int d = match_lg_element(el, is_g);
+        if (d < 0) {
             return false;
         }
         parity_mask <<= 1;
-        if (l >= 0) {
-            digits.push_back(static_cast<char>('0' + l));
-        } else {
-            digits.push_back(static_cast<char>('0' + g));
+        digits.push_back(static_cast<char>('0' + d));
+        if (is_g) {
             parity_mask |= 1;
         }
     }
@@ -162,6 +226,14 @@ bool decode_ean8(const std::vector<int32_t> &runs, size_t start_idx, int32_t row
         !match_guard3(&runs[start_idx + 40])) {
         return false;
     }
+    const int32_t start_tot = runs[start_idx] + runs[start_idx + 1] + runs[start_idx + 2];
+    const int32_t end_tot = runs[start_idx + 40] + runs[start_idx + 41] + runs[start_idx + 42];
+    if (end_tot * 2 < start_tot || end_tot > start_tot * 2) {
+        return false;
+    }
+    if (start_idx + 43 < runs.size() && runs[start_idx + 43] * 3 < start_tot * 4 + start_tot / 2) {
+        return false;
+    }
 
     std::string digits;
     for (int i = 0; i < 4; ++i) {
@@ -202,21 +274,29 @@ bool decode_upce(const std::vector<int32_t> &runs, size_t start_idx, int32_t row
         !match_guard3(&runs[start_idx + 30])) {
         return false;
     }
+    const int32_t start_tot = runs[start_idx] + runs[start_idx + 1] + runs[start_idx + 2];
+    const int32_t end_h1 = runs[start_idx + 27] + runs[start_idx + 28] + runs[start_idx + 29];
+    const int32_t end_h2 = runs[start_idx + 30] + runs[start_idx + 31] + runs[start_idx + 32];
+    if (end_h1 * 2 < start_tot || end_h1 > start_tot * 2 || end_h2 * 2 < start_tot ||
+        end_h2 > start_tot * 2) {
+        return false;
+    }
+    if (start_idx + 33 < runs.size() && runs[start_idx + 33] * 3 < start_tot * 4 + start_tot / 2) {
+        return false;
+    }
 
     std::string digits;
     uint8_t parity_mask = 0;
     for (int i = 0; i < 6; ++i) {
         const int32_t *el = &runs[start_idx + 3 + i * 4];
-        int l = match_4_elements(el, kLPatterns);
-        int g = match_4_elements(el, kGPatterns);
-        if (l < 0 && g < 0) {
+        bool is_g = false;
+        int d = match_lg_element(el, is_g);
+        if (d < 0) {
             return false;
         }
         parity_mask <<= 1;
-        if (l >= 0) {
-            digits.push_back(static_cast<char>('0' + l));
-        } else {
-            digits.push_back(static_cast<char>('0' + g));
+        digits.push_back(static_cast<char>('0' + d));
+        if (is_g) {
             parity_mask |= 1;
         }
     }
@@ -255,7 +335,8 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar,
                       DecodedSymbol &out_symbol) {
     const size_t first_bar = starts_with_bar ? 0 : 1;
     for (size_t start_idx = first_bar; start_idx + 33 <= runs.size(); start_idx += 2) {
-        if (start_idx > first_bar && runs[start_idx - 1] < runs[start_idx] * 3) {
+        const int32_t guard_tot = runs[start_idx] + runs[start_idx + 1] + runs[start_idx + 2];
+        if (start_idx > first_bar && runs[start_idx - 1] * 3 < guard_tot * 4 + guard_tot / 2) {
             continue;
         }
         if (target == BARCODE_FORMAT_EAN_13 || target == BARCODE_FORMAT_UPC_A) {

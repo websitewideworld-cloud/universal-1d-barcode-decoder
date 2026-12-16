@@ -180,4 +180,8 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_batch12 tests/unit/test_batch12.c)
     target_link_libraries(test_batch12 PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_batch12 COMMAND test_batch12)
+
+    add_executable(test_batch13_regressions tests/unit/test_batch13_regressions.c)
+    target_link_libraries(test_batch13_regressions PRIVATE Universal1D::BarcodeDecoder)
+    add_test(NAME test_batch13_regressions COMMAND test_batch13_regressions)
 endif()

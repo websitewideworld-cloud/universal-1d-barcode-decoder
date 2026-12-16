@@ -24,19 +24,27 @@ constexpr FimEntry kFimTable[5] = {{'A', 0b110010011, 0b10100000100000101u},
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
                       int32_t orientation_deg, DecodedSymbol &out_symbol) {
     const size_t first_bar = starts_with_bar ? 0 : 1;
-    if (first_bar == 0 || runs.size() < first_bar + 5 || runs.size() > first_bar + 15) {
+    // FIM has 5 to 7 bars -> 9 to 13 runs starting and ending with bars (optional trailing space).
+    const size_t rem = runs.size() > first_bar ? (runs.size() - first_bar) : 0;
+    const bool has_trailing_space = (rem % 2) == 0;
+    const size_t elem_count = has_trailing_space ? (rem - 1) : rem;
+    if (elem_count < 5 || elem_count > 13 || (elem_count % 2) != 1) {
         return false;
     }
 
-    int32_t unit =
-        *std::min_element(runs.begin() + static_cast<ptrdiff_t>(first_bar), runs.end() - 1);
+    const size_t end_pos = first_bar + elem_count;
+    int32_t unit = *std::min_element(runs.begin() + static_cast<ptrdiff_t>(first_bar),
+                                     runs.begin() + static_cast<ptrdiff_t>(end_pos));
     if (unit <= 0) {
+        return false;
+    }
+    if (has_trailing_space && runs.back() < unit) {
         return false;
     }
 
     uint32_t mask = 0;
     int bit_count = 0;
-    for (size_t i = first_bar; i + 1 < runs.size(); ++i) {
+    for (size_t i = first_bar; i < end_pos; ++i) {
         int count = (runs[i] + unit / 2) / unit;
         if (count <= 0 || count > 6) {
             return false;

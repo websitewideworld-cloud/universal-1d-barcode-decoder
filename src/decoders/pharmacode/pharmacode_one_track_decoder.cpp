@@ -1,6 +1,10 @@
 #include "pharmacode_one_track_decoder.hpp"
 
+#include "../../detection/scanline.hpp"
+#include "../../image/gray_image.hpp"
+
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -8,56 +12,87 @@
 namespace barcode {
 namespace {
 
-bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
-                      int32_t orientation_deg, DecodedSymbol &out_symbol) {
+bool is_patch_code_pattern(const std::vector<int32_t> &runs, size_t first_bar, int32_t threshold) {
+    // Patch Code has 6 bars with narrow outer bars (0, 5) and spaces ~= narrow bar width
+    if (runs[first_bar] > threshold || runs[first_bar + 10] > threshold) {
+        return false;
+    }
+    uint8_t mask = 0;
+    for (int i = 1; i <= 4; ++i) {
+        mask <<= 1;
+        if (runs[first_bar + i * 2] > threshold) {
+            mask |= 1;
+        }
+    }
+    return mask == 0b1100 || mask == 0b1001 || mask == 0b1010 || mask == 0b0110 || mask == 0b0011 ||
+           mask == 0b0101;
+}
+
+bool decode_pharma_scanline_dir(const std::vector<int32_t> &runs, bool starts_with_bar,
+                                uint32_t &out_value) {
     const size_t first_bar = starts_with_bar ? 0 : 1;
-    // Pharmacode has 2..16 bars separated by uniform narrow spaces
     if (runs.size() < first_bar + 3) {
         return false;
     }
 
-    // Require quiet zone at start and end
-    if (first_bar == 0) {
+    const size_t rem = runs.size() - first_bar;
+    const bool has_trailing_space = (rem % 2) == 0;
+    const size_t elem_count = has_trailing_space ? (rem - 1) : rem;
+    if (elem_count < 3 || elem_count > 31 || (elem_count % 2) != 1) {
         return false;
     }
 
-    size_t bar_count = 0;
+    // Without quiet zones, accept only if starts and ends on a bar across the full scanline
+    const size_t bar_count = (elem_count + 1) / 2;
+    if (bar_count < 2 || bar_count > 16) {
+        return false;
+    }
+
     int32_t min_bar = runs[first_bar];
     int32_t max_bar = runs[first_bar];
     int32_t min_space = runs[first_bar + 1];
     int32_t max_space = runs[first_bar + 1];
 
-    size_t pos = first_bar;
-    while (pos < runs.size()) {
-        int32_t b = runs[pos];
+    for (size_t i = 0; i < bar_count; ++i) {
+        int32_t b = runs[first_bar + i * 2];
         if (b <= 0) {
             return false;
         }
         min_bar = std::min(min_bar, b);
         max_bar = std::max(max_bar, b);
-        ++bar_count;
-        if (pos + 1 >= runs.size()) {
-            break;
-        }
-        int32_t s = runs[pos + 1];
-        if (pos + 2 >= runs.size()) {
-            // Trailing quiet zone
-            if (s < min_space * 3) {
+        if (i + 1 < bar_count) {
+            int32_t s = runs[first_bar + i * 2 + 1];
+            if (s <= 0) {
                 return false;
             }
-            break;
+            min_space = std::min(min_space, s);
+            max_space = std::max(max_space, s);
         }
-        min_space = std::min(min_space, s);
-        max_space = std::max(max_space, s);
-        pos += 2;
     }
 
-    if (bar_count < 2 || bar_count > 5 || runs.size() > 11 || max_space > min_space * 2 ||
-        max_bar > min_bar * 3 || min_space * 2 > min_bar * 3) {
+    if (has_trailing_space && runs.back() < min_space * 3) {
+        return false;
+    }
+    if (max_space > min_space * 2 || max_bar > min_bar * 4 || min_space * 2 > max_bar * 3) {
         return false;
     }
 
     const int32_t threshold = (max_bar >= min_bar * 2) ? ((min_bar + max_bar) / 2) : (min_bar * 2);
+
+    // Yield to Patch Code when 6 bars match Patch patterns and spaces equal narrow bar
+    if (first_bar > 0 && bar_count == 6 && min_space * 3 <= min_bar * 4 &&
+        is_patch_code_pattern(runs, first_bar, threshold)) {
+        return false;
+    }
+
+    // Verify bimodal bar widths (narrow or wide, never mixed 1:1.5:3 multi-width)
+    for (size_t i = 0; i < bar_count; ++i) {
+        int32_t b = runs[first_bar + i * 2];
+        if (b <= threshold && b * 2 > min_bar * 3) {
+            return false;
+        }
+    }
+
     uint32_t value = 0;
     for (size_t i = 0; i < bar_count; ++i) {
         int32_t b = runs[first_bar + (bar_count - 1 - i) * 2];
@@ -68,31 +103,128 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     if (value < 3 || value > 131070) {
         return false;
     }
-
-    out_symbol.format = BARCODE_FORMAT_PHARMACODE_ONE_TRACK;
-    out_symbol.text = std::to_string(value);
-    out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
-    out_symbol.orientation_degrees = orientation_deg;
-    out_symbol.bounding_box = barcode_rect_t{0, row_y, 0, 1};
-    out_symbol.decoder_id = "native_pharmacode_1t";
+    out_value = value;
     return true;
+}
+
+bool decode_pharma_runs(const std::vector<int32_t> &runs, bool starts_with_bar, uint32_t &out_value,
+                        int32_t &out_orient) {
+    if (decode_pharma_scanline_dir(runs, starts_with_bar, out_value)) {
+        out_orient = 0;
+        return true;
+    }
+    std::vector<int32_t> rev_runs(runs.rbegin(), runs.rend());
+    bool rev_starts_with_bar = (runs.size() % 2 == 0) ? !starts_with_bar : starts_with_bar;
+    if (decode_pharma_scanline_dir(rev_runs, rev_starts_with_bar, out_value)) {
+        out_orient = 180;
+        return true;
+    }
+    return false;
 }
 
 } // namespace
 
-bool PharmacodeOneTrackDecoder::decode_scanline(const std::vector<int32_t> &runs,
-                                                bool starts_with_bar, int32_t row_y,
-                                                DecodedSymbol &out_symbol) const {
-    if (decode_direction(runs, starts_with_bar, row_y, 0, out_symbol)) {
+bool PharmacodeOneTrackDecoder::decode_image(const GrayImageView &view,
+                                             DecodedSymbol &out_symbol) const {
+    if (!view.is_valid() || view.height < 6 || view.width < 6) {
+        return false;
+    }
+
+    // Require consistent bar pattern across middle vertical band AND adjacent row coherence
+    std::vector<int32_t> runs;
+    int agree_count = 0;
+    uint32_t common_val = 0;
+    int32_t common_orient = 0;
+    for (int k = 1; k <= 5; ++k) {
+        int32_t y = (view.height * (10 + k * 8)) / 100; // 18%, 26%, 34%, 42%, 50%
+        if (y >= view.height - 1) {
+            y = view.height - 2;
+        }
+        int32_t same_px = 0;
+        const uint8_t *r0 = view.row(y);
+        const uint8_t *r1 = view.row(y + 1);
+        for (int32_t x = 0; x < view.width; ++x) {
+            if ((r0[x] < 128) == (r1[x] < 128)) {
+                ++same_px;
+            }
+        }
+        if (same_px * 10 < view.width * 8) {
+            agree_count = 0;
+            break;
+        }
+        bool starts_with_bar = false;
+        extract_run_lengths(r0, view.width, runs, starts_with_bar);
+        uint32_t val = 0;
+        int32_t orient = 0;
+        if (!decode_pharma_runs(runs, starts_with_bar, val, orient)) {
+            agree_count = 0;
+            break;
+        }
+        if (agree_count == 0) {
+            common_val = val;
+            common_orient = orient;
+        } else if (val != common_val) {
+            agree_count = 0;
+            break;
+        }
+        ++agree_count;
+    }
+
+    if (agree_count == 5) {
+        out_symbol.format = BARCODE_FORMAT_PHARMACODE_ONE_TRACK;
+        out_symbol.text = std::to_string(common_val);
+        out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+        out_symbol.orientation_degrees = common_orient;
+        out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
+        out_symbol.decoder_id = "native_pharmacode_1t";
         return true;
     }
 
-    std::vector<int32_t> rev_runs(runs.rbegin(), runs.rend());
-    bool rev_starts_with_bar = starts_with_bar;
-    if ((runs.size() % 2) == 0) {
-        rev_starts_with_bar = !starts_with_bar;
+    // Check 90 / 270 deg vertical column consistency + adjacent column coherence
+    agree_count = 0;
+    std::vector<uint8_t> col(static_cast<size_t>(view.height));
+    for (int k = 1; k <= 5; ++k) {
+        int32_t x = (view.width * (10 + k * 8)) / 100;
+        if (x >= view.width - 1) {
+            x = view.width - 2;
+        }
+        int32_t same_px = 0;
+        for (int32_t y = 0; y < view.height; ++y) {
+            const uint8_t *row = view.row(y);
+            col[static_cast<size_t>(y)] = row[x];
+            if ((row[x] < 128) == (row[x + 1] < 128)) {
+                ++same_px;
+            }
+        }
+        if (same_px * 10 < view.height * 8) {
+            return false;
+        }
+        bool starts_with_bar = false;
+        extract_run_lengths(col.data(), view.height, runs, starts_with_bar);
+        uint32_t val = 0;
+        int32_t orient = 0;
+        if (!decode_pharma_runs(runs, starts_with_bar, val, orient)) {
+            return false;
+        }
+        if (agree_count == 0) {
+            common_val = val;
+            common_orient = (orient == 180) ? 270 : 90;
+        } else if (val != common_val) {
+            return false;
+        }
+        ++agree_count;
     }
-    return decode_direction(rev_runs, rev_starts_with_bar, row_y, 180, out_symbol);
+    if (agree_count == 5) {
+        out_symbol.format = BARCODE_FORMAT_PHARMACODE_ONE_TRACK;
+        out_symbol.text = std::to_string(common_val);
+        out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+        out_symbol.orientation_degrees = common_orient;
+        out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
+        out_symbol.decoder_id = "native_pharmacode_1t";
+        return true;
+    }
+
+    return false;
 }
 
 } // namespace barcode

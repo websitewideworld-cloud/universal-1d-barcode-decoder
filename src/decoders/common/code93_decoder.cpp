@@ -38,19 +38,31 @@ int match_code93_symbol(const int32_t *runs) {
     }
 
     int best_code = -1;
-    int32_t best_err = 1000000;
-    const int32_t max_err = total * 25 / 100;
+    int32_t best_score = 10000000;
+    const int32_t max_raw_err = (total * 42 / 100) * 9;
+    const int32_t max_edge_err = (total * 28 / 100) * 9;
 
     for (int code = 0; code < 48; ++code) {
-        int32_t err = 0;
+        int32_t raw_err = 0;
         for (int i = 0; i < 6; ++i) {
             int32_t expected = static_cast<int32_t>(kCode93Patterns[code][i]) * total;
             int32_t actual = runs[i] * 9;
-            err += std::abs(actual - expected);
+            raw_err += std::abs(actual - expected);
         }
-        if (err < best_err && err <= max_err * 9) {
-            best_err = err;
-            best_code = code;
+        int32_t edge_err = 0;
+        for (int i = 0; i < 5; ++i) {
+            int32_t exp_e =
+                static_cast<int32_t>(kCode93Patterns[code][i] + kCode93Patterns[code][i + 1]) *
+                total;
+            int32_t act_e = (runs[i] + runs[i + 1]) * 9;
+            edge_err += std::abs(act_e - exp_e);
+        }
+        if (edge_err <= max_edge_err && raw_err <= max_raw_err) {
+            int32_t score = edge_err * 2 + raw_err;
+            if (score < best_score) {
+                best_score = score;
+                best_code = code;
+            }
         }
     }
     return best_code;

@@ -24,18 +24,18 @@ This matrix compares the **Universal 1D Barcode Decoder** (`include/barcode/barc
 |---|---|---|---|---|---|
 | Code 128 / GS1-128 | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
 | Code 39 / Extended / LOGMARS / VIN / HIBC | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
-| Code 93 / Extended | Native C++ (Code 93 Verified) | Yes | Yes | Yes | Yes |
+| Code 93 / Extended | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
 | EAN-13 / EAN-8 / UPC-A / UPC-E / ISBN / JAN | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
-| EAN-2 / EAN-5 Supplements | Native C++ (In Validation) | Yes | Yes | Yes | Yes |
+| EAN-2 / EAN-5 Supplements | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
 | ITF / ITF-14 / Identcode / Leitcode | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
-| Code 2 of 5 (IATA, Industrial, Std, DataLogic, Matrix, NEC) | Native C++ (IATA, Ind Verified) | Partial | Partial | Partial | Yes |
+| Code 2 of 5 (IATA, Industrial, Std, DataLogic, Matrix, NEC) | Native C++ (5 Image Verified; NEC CTest Verified) | Partial | Partial | Partial | Yes |
 | Codabar | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
-| Plessey / MSI Plessey / UK Plessey | Native C++ (Plessey Verified) | No (MSI partial) | No | No | Yes |
-| Code 11 | Native C++ (In Validation) | No | No | No | Yes |
-| Telepen / Telepen Numeric | Native C++ (In Validation) | Partial | No | Yes | Yes |
-| Pharmacode 1-Track / 2-Track | Native C++ (In Validation) | No | No | No | Yes |
-| GS1 DataBar (Omni, Ltd, Exp, Stacked) | Structural / In Progress | Yes | Yes | Yes | Yes |
-| Postal 4-State (RM4SCC, KIX, AusPost, JapanPost, IMb, Mailmark) | Native C++ (RM4SCC, KIX Verified) | No | No | No | Yes |
-| Postal Height (POSTNET, PLANET, CEPNet, FIM) | Native C++ (PLANET, CEPNet Verified) | No | No | No | Yes |
-| Stacked 1D (Codablock F, Code 16K, Code 49) | Native C++ (In Validation) | No | No | No | Yes |
-| Industrial (Code 32, PZN, BC412, Channel, Flattermarken, Patch, DX) | Native C++ (Code 32, PZN Verified) | Partial | No | No | Yes |
+| Plessey / MSI Plessey / UK Plessey | Native C++ (Image Verified) | No (MSI partial) | No | No | Yes |
+| Code 11 | Native C++ (Image Verified) | No | No | No | Yes |
+| Telepen / Telepen Numeric | Native C++ (Image Verified) | Partial | No | Yes | Yes |
+| Pharmacode 1-Track / 2-Track | Native C++ (Image Verified) | No | No | No | Yes |
+| GS1 DataBar (Omni, Ltd, Exp, Stacked) | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
+| Postal 4-State (RM4SCC, KIX, AusPost, JapanPost, IMb, Mailmark) | Native C++ (Image Verified; PostBar Ref Unavail) | No | No | No | Yes |
+| Postal Height (POSTNET, PLANET, CEPNet, FIM) | Native C++ (Image Verified) | No | No | No | Yes |
+| Stacked 1D (Codablock F, Code 16K, Code 49) | Native C++ (Image Verified) | No | No | No | Yes |
+| Industrial (Code 32, PZN, BC412, Channel, Flattermarken, Patch, DX) | Native C++ (6 Image Verified; Patch CTest Verified) | Partial | No | No | Yes |

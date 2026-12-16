@@ -79,7 +79,9 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
                 break;
             }
             if (is_start_stop(ch)) {
-                if (pos + 7 == runs.size() || runs[pos + 7] >= runs[pos + 1] * 2) {
+                int32_t stop_min = *std::min_element(&runs[pos], &runs[pos + 7]);
+                if (pos + 7 == runs.size() || pos + 8 == runs.size() ||
+                    runs[pos + 7] >= stop_min * 2) {
                     found_stop = true;
                     break;
                 }

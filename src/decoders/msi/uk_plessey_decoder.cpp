@@ -60,12 +60,47 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         pos += 8;
     }
 
-    if (hex.size() < 3) {
+    if (hex.size() < 3 || pos + 9 > runs.size()) {
         return false;
     }
 
+    // Verify Termination + Reverse Start guard: {3, 3, 1, 3, 1, 1, 3, 1, 3}
+    if (runs[pos] <= runs[pos + 2] || runs[pos + 1] <= runs[pos + 2] ||
+        runs[pos + 3] <= runs[pos + 4] || runs[pos + 6] <= runs[pos + 5] ||
+        runs[pos + 8] <= runs[pos + 7]) {
+        return false;
+    }
+    if (pos + 9 < runs.size() && runs[pos + 9] < runs[pos + 2] * 2) {
+        return false;
+    }
+
+    // Verify Plessey 8-bit CRC (generator x^8 + x^7 + x^6 + x^5 + x^3 + 1)
+    static constexpr uint8_t kPlesseyCrcPoly[9] = {1, 1, 1, 1, 0, 1, 0, 0, 1};
+    const size_t data_nibbles = hex.size() - 2;
+    std::vector<uint8_t> crc_bits(hex.size() * 4, 0);
+    for (size_t i = 0; i < hex.size(); ++i) {
+        char ch = hex[i];
+        int nib = (ch >= '0' && ch <= '9') ? (ch - '0') : (10 + (ch - 'A'));
+        crc_bits[i * 4 + 0] = static_cast<uint8_t>(nib & 1);
+        crc_bits[i * 4 + 1] = static_cast<uint8_t>((nib >> 1) & 1);
+        crc_bits[i * 4 + 2] = static_cast<uint8_t>((nib >> 2) & 1);
+        crc_bits[i * 4 + 3] = static_cast<uint8_t>((nib >> 3) & 1);
+    }
+    for (size_t i = 0; i < data_nibbles * 4; ++i) {
+        if (crc_bits[i]) {
+            for (size_t j = 0; j < 9; ++j) {
+                crc_bits[i + j] ^= kPlesseyCrcPoly[j];
+            }
+        }
+    }
+    for (size_t i = data_nibbles * 4; i < hex.size() * 4; ++i) {
+        if (crc_bits[i] != 0) {
+            return false;
+        }
+    }
+
     out_symbol.format = BARCODE_FORMAT_UK_PLESSEY;
-    out_symbol.text = hex.substr(0, hex.size() - 2);
+    out_symbol.text = hex.substr(0, data_nibbles);
     out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
     out_symbol.orientation_degrees = orientation_deg;
     out_symbol.bounding_box = barcode_rect_t{0, row_y, 0, 1};

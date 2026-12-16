@@ -54,19 +54,31 @@ int main(void) {
         barcode_engine_free_results(results);
     }
 
-    /* UPU ID-tag 30-bar */
+    /* Verify UPU_ID_TAG is registered in public API and arbitrary 30-bar noise is rejected */
     {
+        barcode_format_t formats[128];
+        size_t n = barcode_engine_get_supported_formats(formats, 128);
+        assert(n == 80);
+        int found_upu = 0;
+        for (size_t i = 0; i < n; ++i) {
+            if (formats[i] == BARCODE_FORMAT_UPU_ID_TAG) {
+                found_upu = 1;
+            }
+        }
+        assert(found_upu == 1);
+
         const char *bars = "FADTFADTFADTFADTFADTFADTFADTFA";
         uint8_t img[130 * 30];
         render_postal(img, 130, 30, bars);
         barcode_result_list_t *results = NULL;
         assert(barcode_engine_decode_gray(engine, img, 130, 30, 130, &results) ==
                BARCODE_STATUS_OK);
-        assert(barcode_engine_get_result_count(results) == 1);
-        barcode_result_t res;
-        assert(barcode_engine_get_result(results, 0, &res) == BARCODE_STATUS_OK);
-        assert(res.format == BARCODE_FORMAT_UPU_ID_TAG);
-        assert(strcmp(res.text, "UPU_S18_30") == 0);
+        size_t cnt = barcode_engine_get_result_count(results);
+        for (size_t i = 0; i < cnt; ++i) {
+            barcode_result_t res;
+            assert(barcode_engine_get_result(results, i, &res) == BARCODE_STATUS_OK);
+            assert(res.format != BARCODE_FORMAT_UPU_ID_TAG);
+        }
         barcode_engine_free_results(results);
     }
 

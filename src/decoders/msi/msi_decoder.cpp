@@ -29,6 +29,43 @@ bool verify_luhn(const std::string &digits) {
     return check == (digits.back() - '0');
 }
 
+bool verify_mod11(const std::string &digits, int max_weight, size_t &strip_len) {
+    // Check 1-digit check (0..9)
+    if (digits.size() >= 2) {
+        size_t data_len = digits.size() - 1;
+        int sum = 0;
+        int weight = 2;
+        for (size_t i = data_len; i > 0; --i) {
+            sum += (digits[i - 1] - '0') * weight;
+            if (++weight > max_weight) {
+                weight = 2;
+            }
+        }
+        int chk = (11 - (sum % 11)) % 11;
+        if (chk < 10 && chk == (digits.back() - '0')) {
+            strip_len = 1;
+            return true;
+        }
+    }
+    // Check 2-digit "10" check value
+    if (digits.size() >= 3 && digits[digits.size() - 2] == '1' && digits.back() == '0') {
+        size_t data_len = digits.size() - 2;
+        int sum = 0;
+        int weight = 2;
+        for (size_t i = data_len; i > 0; --i) {
+            sum += (digits[i - 1] - '0') * weight;
+            if (++weight > max_weight) {
+                weight = 2;
+            }
+        }
+        if (((11 - (sum % 11)) % 11) == 10) {
+            strip_len = 2;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
                       int32_t orientation_deg, DecodedSymbol &out_symbol) {
     const size_t first_bar = starts_with_bar ? 0 : 1;
@@ -38,7 +75,7 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
     }
 
     for (size_t start_idx = first_bar; start_idx + 21 <= runs.size(); start_idx += 2) {
-        if (start_idx > first_bar && runs[start_idx - 1] < runs[start_idx] * 2) {
+        if (start_idx > first_bar && runs[start_idx - 1] < runs[start_idx + 1] * 3) {
             continue;
         }
         // Start: wide bar, narrow space
@@ -53,7 +90,8 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         while (pos + 3 <= runs.size()) {
             // Stop: narrow bar, wide space, narrow bar
             if (digits.size() >= 2 && runs[pos] < runs[pos + 1] && runs[pos + 2] < runs[pos + 1] &&
-                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos] * 5)) {
+                (pos + 3 == runs.size() || pos + 4 == runs.size() ||
+                 runs[pos + 3] >= runs[pos] * 3)) {
                 found_stop = true;
                 break;
             }
@@ -78,12 +116,22 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
             pos += 8;
         }
 
-        if (!found_stop || !verify_luhn(digits)) {
+        if (!found_stop) {
+            continue;
+        }
+        size_t strip_len = 0;
+        if (verify_luhn(digits)) {
+            strip_len = 1;
+        } else if (digits.size() >= 4 && verify_mod11(digits, 7, strip_len)) {
+            // IBM Mod-11 matched
+        } else if (digits.size() >= 4 && verify_mod11(digits, 9, strip_len)) {
+            // NCR Mod-11 matched
+        } else {
             continue;
         }
 
         out_symbol.format = BARCODE_FORMAT_MSI_PLESSEY;
-        out_symbol.text = digits.substr(0, digits.size() - 1);
+        out_symbol.text = digits.substr(0, digits.size() - strip_len);
         out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
         out_symbol.orientation_degrees = orientation_deg;
         out_symbol.bounding_box = barcode_rect_t{0, row_y, 0, 1};

@@ -62,16 +62,18 @@ int match_2of5_digit(const int32_t *elements) {
 }
 
 bool is_itf_start(const int32_t *runs) {
-    int32_t min_r = runs[0];
-    int32_t max_r = runs[0];
-    for (int i = 1; i < 4; ++i) {
+    for (int i = 0; i < 4; ++i) {
         if (runs[i] <= 0) {
             return false;
         }
-        min_r = std::min(min_r, runs[i]);
-        max_r = std::max(max_r, runs[i]);
     }
-    return min_r > 0 && max_r * 2 <= min_r * 3;
+    int32_t min_b = std::min(runs[0], runs[2]);
+    int32_t max_b = std::max(runs[0], runs[2]);
+    int32_t min_s = std::min(runs[1], runs[3]);
+    int32_t max_s = std::max(runs[1], runs[3]);
+    int32_t min_all = std::min(min_b, min_s);
+    int32_t max_all = std::max(max_b, max_s);
+    return max_b * 2 <= min_b * 3 + 2 && max_s * 2 <= min_s * 3 + 2 && max_all <= min_all * 2 + 2;
 }
 
 bool is_itf_stop(const int32_t *runs) {
@@ -80,7 +82,7 @@ bool is_itf_stop(const int32_t *runs) {
         return false;
     }
     return runs[0] > runs[1] && runs[0] > runs[2] &&
-           std::max(runs[1], runs[2]) <= std::min(runs[1], runs[2]) * 2;
+           std::max(runs[1], runs[2]) <= std::min(runs[1], runs[2]) * 2 + 1;
 }
 
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
@@ -99,13 +101,15 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
             continue;
         }
 
+        const int32_t start_4x =
+            runs[start_idx] + runs[start_idx + 1] + runs[start_idx + 2] + runs[start_idx + 3];
         std::string text;
         size_t pos = start_idx + 4;
         bool found_stop = false;
 
         while (pos + 3 <= runs.size()) {
             if (text.size() >= 2 && is_itf_stop(&runs[pos]) &&
-                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos + 1] * 5)) {
+                (pos + 3 == runs.size() || runs[pos + 3] * 16 >= start_4x * 15)) {
                 found_stop = true;
                 break;
             }
