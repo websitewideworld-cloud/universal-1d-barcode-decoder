@@ -37,6 +37,7 @@
 #include "../decoders/other/dx_film_edge_decoder.hpp"
 #include "../decoders/other/flattermarken_decoder.hpp"
 #include "../decoders/other/patch_code_decoder.hpp"
+#include "../decoders/other/posicode_decoder.hpp"
 #include "../decoders/other/pzn_decoder.hpp"
 #include "../decoders/pharmacode/pharmacode_one_track_decoder.hpp"
 #include "../decoders/pharmacode/pharmacode_two_track_decoder.hpp"
@@ -318,6 +319,7 @@ barcode_engine_t *barcode_engine_create(void) {
             std::make_unique<barcode::Batch11Decoder>(BARCODE_FORMAT_JAN_13));
         engine->decoders.push_back(std::make_unique<barcode::Nec2of5Decoder>());
         engine->decoders.push_back(std::make_unique<barcode::UpuIdTagDecoder>());
+        engine->decoders.push_back(std::make_unique<barcode::PosiCodeDecoder>());
     }
     return engine;
 }
@@ -451,6 +453,7 @@ size_t barcode_engine_get_supported_formats(barcode_format_t *out_formats, size_
         BARCODE_FORMAT_JAN_13,
         BARCODE_FORMAT_NEC_2_OF_5,
         BARCODE_FORMAT_UPU_ID_TAG,
+        BARCODE_FORMAT_POSICODE,
     };
     const size_t count = sizeof(kSupported) / sizeof(kSupported[0]);
     if (out_formats && max_formats > 0) {

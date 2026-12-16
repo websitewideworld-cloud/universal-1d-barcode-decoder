@@ -1,0 +1,10 @@
+{
+  "name": "universal-1d-bwip-gen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent bwip-js barcode fixture generator for Universal 1D Barcode Decoder validation",
+  "license": "MIT",
+  "dependencies": {
+    "bwip-js": "^4.11.4"
+  }
+}

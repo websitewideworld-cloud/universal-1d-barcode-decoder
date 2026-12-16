@@ -75,6 +75,7 @@ add_library(universal_1d_barcode_decoder ${BARCODE_LIB_TYPE}
     src/decoders/other/batch11_decoders.cpp
     src/decoders/code2of5/nec_2of5_decoder.cpp
     src/decoders/postal/upu_id_tag_decoder.cpp
+    src/decoders/other/posicode_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
 

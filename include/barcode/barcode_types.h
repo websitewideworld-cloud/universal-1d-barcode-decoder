@@ -109,7 +109,8 @@ typedef enum barcode_format {
     BARCODE_FORMAT_ISSN = 77,
     BARCODE_FORMAT_JAN_13 = 78,
     BARCODE_FORMAT_NEC_2_OF_5 = 79,
-    BARCODE_FORMAT_UPU_ID_TAG = 80
+    BARCODE_FORMAT_UPU_ID_TAG = 80,
+    BARCODE_FORMAT_POSICODE = 81
 } barcode_format_t;
 
 typedef struct barcode_rect {

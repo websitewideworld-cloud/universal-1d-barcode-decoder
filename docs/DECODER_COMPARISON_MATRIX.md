@@ -1,6 +1,6 @@
 # Open-Source 1D Barcode Decoder Comparison Matrix
 
-This matrix compares the **Universal 1D Barcode Decoder** (`include/barcode/barcode_types.h`, 80 registered C API formats) against major open-source barcode decoder and generator reference implementations.
+This matrix compares the **Universal 1D Barcode Decoder** (`include/barcode/barcode_types.h`, 81 registered C API formats) against major open-source barcode decoder and generator reference implementations.
 
 ## Reference Projects Audited
 
@@ -28,14 +28,14 @@ This matrix compares the **Universal 1D Barcode Decoder** (`include/barcode/barc
 | EAN-13 / EAN-8 / UPC-A / UPC-E / ISBN / JAN | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
 | EAN-2 / EAN-5 Supplements | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
 | ITF / ITF-14 / Identcode / Leitcode | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
-| Code 2 of 5 (IATA, Industrial, Std, DataLogic, Matrix, NEC) | Native C++ (5 Image Verified; NEC CTest Verified) | Partial | Partial | Partial | Yes |
+| Code 2 of 5 (IATA, Industrial, Std, DataLogic, Matrix, NEC) | Native C++ (All 6 Image Verified) | Partial | Partial | Partial | Yes |
 | Codabar | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
 | Plessey / MSI Plessey / UK Plessey | Native C++ (Image Verified) | No (MSI partial) | No | No | Yes |
 | Code 11 | Native C++ (Image Verified) | No | No | No | Yes |
 | Telepen / Telepen Numeric | Native C++ (Image Verified) | Partial | No | Yes | Yes |
 | Pharmacode 1-Track / 2-Track | Native C++ (Image Verified) | No | No | No | Yes |
 | GS1 DataBar (Omni, Ltd, Exp, Stacked) | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
-| Postal 4-State (RM4SCC, KIX, AusPost, JapanPost, IMb, Mailmark) | Native C++ (Image Verified; PostBar Ref Unavail) | No | No | No | Yes |
+| Postal 4-State (RM4SCC, KIX, AusPost, JapanPost, IMb, Mailmark, PostBar) | Native C++ (6 Image Verified; PostBar CTest Verified) | No | No | No | Yes |
 | Postal Height (POSTNET, PLANET, CEPNet, FIM) | Native C++ (Image Verified) | No | No | No | Yes |
 | Stacked 1D (Codablock F, Code 16K, Code 49) | Native C++ (Image Verified) | No | No | No | Yes |
-| Industrial (Code 32, PZN, BC412, Channel, Flattermarken, Patch, DX) | Native C++ (6 Image Verified; Patch CTest Verified) | Partial | No | No | Yes |
+| Industrial (Code 32, PZN, BC412, Channel, Flattermarken, Patch, DX, PosiCode) | Native C++ (7 Image Verified; Patch CTest Verified) | Partial | No | No | Yes |

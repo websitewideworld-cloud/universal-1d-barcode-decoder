@@ -47,16 +47,46 @@ int match_nec_digit(const int32_t *runs) {
     return -1;
 }
 
-bool is_nec_start(const int32_t *runs) {
-    // Wide bar, narrow space, narrow bar
-    return runs[0] > runs[1] && runs[0] > runs[2] && runs[1] > 0 && runs[2] > 0 &&
-           std::max(runs[1], runs[2]) * 2 <= std::min(runs[1], runs[2]) * 3;
+enum class NecVariant {
+    None,
+    NecStd, // Start: 3,1,1  Stop: 1,1,3
+    Coop    // Start: 3,1,3  Stop: 1,3,3
+};
+
+NecVariant detect_nec_start(const int32_t *runs) {
+    if (runs[0] <= 0 || runs[1] <= 0 || runs[2] <= 0) {
+        return NecVariant::None;
+    }
+    // Wide bar, narrow space, narrow bar (NEC standard)
+    if (runs[0] > runs[1] && runs[0] > runs[2] &&
+        std::max(runs[1], runs[2]) * 2 <= std::min(runs[1], runs[2]) * 3) {
+        return NecVariant::NecStd;
+    }
+    // Wide bar, narrow space, wide bar (COOP 2 of 5)
+    if (runs[0] > runs[1] && runs[2] > runs[1] &&
+        std::max(runs[0], runs[2]) * 2 <= std::min(runs[0], runs[2]) * 3) {
+        return NecVariant::Coop;
+    }
+    return NecVariant::None;
 }
 
-bool is_nec_stop(const int32_t *runs) {
-    // Narrow bar, narrow space, wide bar
-    return runs[2] > runs[0] && runs[2] > runs[1] && runs[0] > 0 && runs[1] > 0 &&
-           std::max(runs[0], runs[1]) * 2 <= std::min(runs[0], runs[1]) * 3;
+bool is_nec_stop(const int32_t *runs, NecVariant variant, int32_t &out_narrow) {
+    if (runs[0] <= 0 || runs[1] <= 0 || runs[2] <= 0) {
+        return false;
+    }
+    if (variant == NecVariant::NecStd) {
+        // Narrow bar, narrow space, wide bar
+        out_narrow = std::min(runs[0], runs[1]);
+        return runs[2] > runs[0] && runs[2] > runs[1] &&
+               std::max(runs[0], runs[1]) * 2 <= std::min(runs[0], runs[1]) * 3;
+    }
+    if (variant == NecVariant::Coop) {
+        // Narrow bar, wide space, wide bar
+        out_narrow = runs[0];
+        return runs[1] > runs[0] && runs[2] > runs[0] &&
+               std::max(runs[1], runs[2]) * 2 <= std::min(runs[1], runs[2]) * 3;
+    }
+    return false;
 }
 
 bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, int32_t row_y,
@@ -71,21 +101,25 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         if (runs[start_idx - 1] < runs[start_idx + 1] * 3) {
             continue;
         }
-        if (!is_nec_start(&runs[start_idx])) {
+        const NecVariant variant = detect_nec_start(&runs[start_idx]);
+        if (variant == NecVariant::None) {
             continue;
         }
 
         std::string text;
         size_t pos = start_idx + 4;
         bool found_stop = false;
-        const int32_t unit = std::min(runs[start_idx + 1], runs[start_idx + 2]);
+        const int32_t unit = (variant == NecVariant::NecStd)
+                                 ? std::min(runs[start_idx + 1], runs[start_idx + 2])
+                                 : runs[start_idx + 1];
 
         while (pos + 3 <= runs.size()) {
             if (runs[pos - 1] > unit * 2) {
                 break;
             }
-            if (!text.empty() && is_nec_stop(&runs[pos]) &&
-                (pos + 3 == runs.size() || runs[pos + 3] >= runs[pos + 1] * 3)) {
+            int32_t stop_narrow = 0;
+            if (!text.empty() && is_nec_stop(&runs[pos], variant, stop_narrow) &&
+                (pos + 3 == runs.size() || runs[pos + 3] >= stop_narrow * 3)) {
                 found_stop = true;
                 break;
             }

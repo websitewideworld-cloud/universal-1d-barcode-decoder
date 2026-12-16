@@ -403,6 +403,82 @@ int main(void) {
         free(k49_img);
     }
 
+    /* 9b. Canada Post PostBar C10/G12/D22 + RS negative, PosiCode "123456" + CRC negative, COOP
+     * 2of5 */
+    {
+        barcode_result_list_t *res = NULL;
+        const char *pb_c10 = "ATDDAAAFFAFFDFFFAFFADDTATTTDDDTTTTFAAFFFTDDAATDDTFFADTAT";
+        uint8_t pb_img[340 * 24];
+        render_postal_bars(pb_img, 340, 24, pb_c10);
+        barcode_status_t st = barcode_engine_decode_gray(engine, pb_img, 340, 24, 340, &res);
+        assert(st == BARCODE_STATUS_OK);
+        (void)st;
+        assert(has_format_text(res, BARCODE_FORMAT_POSTBAR_C10, "ZK1A0B10123"));
+        barcode_engine_free_results(res);
+
+        char pb_bad[90];
+        strcpy(pb_bad, pb_c10);
+        pb_bad[10] = (pb_bad[10] == 'F') ? 'A' : 'F';
+        render_postal_bars(pb_img, 340, 24, pb_bad);
+        barcode_engine_decode_gray(engine, pb_img, 340, 24, 340, &res);
+        assert(!has_format(res, BARCODE_FORMAT_POSTBAR_C10));
+        barcode_engine_free_results(res);
+
+        const char *pb_g12 = "ATTFFDDAAFFADFAADDFFDFAFFAFFFADDTFFTAAAFAFTFTFFAT";
+        render_postal_bars(pb_img, 340, 24, pb_g12);
+        st = barcode_engine_decode_gray(engine, pb_img, 340, 24, 340, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_POSTBAR_G12, "1840POSTBAR1"));
+        barcode_engine_free_results(res);
+
+        const char *pb_d22 =
+            "ATFFFAAFFAFFDFFFAFFADFAFAADFFDFATFFTFATFDTAFTAATADTDFTDATDDDDDTFFFFFTDDFDTDADAT";
+        render_postal_bars(pb_img, 340, 24, pb_d22);
+        st = barcode_engine_decode_gray(engine, pb_img, 340, 24, 340, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_POSTBAR_D22, "AK1A0B1TEST12345678901"));
+        barcode_engine_free_results(res);
+
+        /* PosiCode A "123456" + CRC negative */
+        const int32_t posi_runs[] = {1, 12, 1, 1, 1, 1, 1, 2, 1, 3, 1, 2, 1, 2, 1,  2, 1,
+                                     2, 1,  3, 1, 2, 1, 1, 1, 4, 1, 2, 1, 3, 1, 1,  1, 3,
+                                     1, 2,  1, 2, 1, 3, 1, 1, 1, 3, 1, 3, 1, 2, 1,  4, 1,
+                                     1, 1,  1, 1, 3, 1, 3, 1, 1, 1, 1, 1, 1, 1, 11, 1};
+        /* Note: scale PosiCode runs by 2x for clean edge sampling */
+        int32_t posi_scaled[67];
+        for (size_t i = 0; i < 67; ++i) {
+            posi_scaled[i] = posi_runs[i] * 2;
+        }
+        uint8_t posi_img[360 * 24];
+        render_padded_runs(posi_img, 360, 24, 20, 1, posi_scaled, 67);
+        st = barcode_engine_decode_gray(engine, posi_img, 360, 24, 360, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_POSICODE, "123456"));
+        barcode_engine_free_results(res);
+
+        posi_scaled[45] += 2;
+        posi_scaled[47] -= 2;
+        render_padded_runs(posi_img, 360, 24, 20, 1, posi_scaled, 67);
+        barcode_engine_decode_gray(engine, posi_img, 360, 24, 360, &res);
+        assert(!has_format(res, BARCODE_FORMAT_POSICODE));
+        barcode_engine_free_results(res);
+
+        /* COOP 2 of 5 (NEC 2 of 5 variant) "123456" */
+        const int32_t coop_runs[] = {3, 1, 3, 1, 1, 1, 1, 3, 3, 1, 1, 1, 3, 1, 3,
+                                     1, 1, 1, 3, 3, 1, 1, 1, 3, 1, 1, 3, 1, 1, 3,
+                                     1, 3, 1, 1, 1, 3, 3, 1, 1, 1, 1, 3, 3};
+        int32_t coop_scaled[43];
+        for (size_t i = 0; i < 43; ++i) {
+            coop_scaled[i] = coop_runs[i] * 2;
+        }
+        uint8_t coop_img[220 * 24];
+        render_padded_runs(coop_img, 220, 24, 16, 1, coop_scaled, 43);
+        st = barcode_engine_decode_gray(engine, coop_img, 220, 24, 220, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_NEC_2_OF_5, "123456"));
+        barcode_engine_free_results(res);
+    }
+
     /* 10. Negative buffer checks: all-white, all-black, checkerboard must produce 0 results */
     {
         uint8_t buf[128 * 32];

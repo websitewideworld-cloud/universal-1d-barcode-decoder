@@ -70,9 +70,6 @@ class FormatResult:
 
 
 REFERENCE_UNAVAILABLE_FORMATS = {
-    "BARCODE_FORMAT_POSTBAR_C10": "Proprietary Canada Post CPC 4-State tables/RS not published",
-    "BARCODE_FORMAT_POSTBAR_D22": "Proprietary Canada Post CPC 4-State tables/RS not published",
-    "BARCODE_FORMAT_POSTBAR_G12": "Proprietary Canada Post CPC 4-State tables/RS not published",
     "BARCODE_FORMAT_UPU_ID_TAG": "Proprietary UPU S18/S48 4-State tables/RS not published",
 }
 
@@ -508,6 +505,30 @@ def load_dart_manifests(extra_dirs: list[Path]) -> dict[str, list[tuple[str, str
     return loaded
 
 
+def load_bwip_cases() -> dict[str, list[tuple[str, str, bytes, int, int]]]:
+    loaded: dict[str, list[tuple[str, str, bytes, int, int]]] = {}
+    node = shutil.which("node")
+    script = ROOT / "tools" / "barcode_generator" / "bwip_gen" / "generate.mjs"
+    pkg = ROOT / "tools" / "barcode_generator" / "bwip_gen" / "node_modules" / "bwip-js"
+    if not node or Image is None or not script.exists() or not pkg.exists():
+        return loaded
+    with tempfile.TemporaryDirectory(prefix="u1d_bwip_") as td:
+        td_path = Path(td)
+        proc = subprocess.run([node, str(script), str(td_path)], capture_output=True, text=True)
+        mf = td_path / "bwip_manifest.json"
+        if proc.returncode != 0 or not mf.exists():
+            return loaded
+        for item in json.loads(mf.read_text(encoding="utf-8")):
+            p = td_path / item["file"]
+            if not p.exists():
+                continue
+            im = Image.open(p).convert("L")
+            loaded.setdefault(item["format"], []).append(
+                (item["generator"], item["expected"], im.tobytes(), im.width, im.height)
+            )
+    return loaded
+
+
 def run_validation(
     lib_path: Optional[Path],
     extra_dirs: Optional[list[Path]] = None,
@@ -523,6 +544,7 @@ def run_validation(
 
     zint_supported = query_zint_supported_ids()
     dart_cases = load_dart_manifests(extra_dirs or [])
+    bwip_cases = load_bwip_cases()
     results: list[FormatResult] = []
     flutter_candidates: dict[str, tuple[int, str, bytes, int, int, str]] = {}
 
@@ -557,6 +579,9 @@ def run_validation(
         for gen_label, p, gbytes, w, h in dart_cases.get(name, []):
             fam = gen_label.split(":", 1)[0]
             cases.append((fam, gen_label, p, lambda gb=gbytes, ww=w, hh=h: (gb, ww, hh)))
+
+        for gen_label, p, gbytes, w, h in bwip_cases.get(name, []):
+            cases.append(("bwip-js", gen_label, p, lambda gb=gbytes, ww=w, hh=h: (gb, ww, hh)))
 
         if not cases:
             if name in REFERENCE_UNAVAILABLE_FORMATS:

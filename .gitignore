@@ -71,3 +71,9 @@ Thumbs.db
 *.bak
 *.swp
 *.orig
+
+# Generator tool caches
+node_modules/
+package-lock.json
+.dart_tool/
+__pycache__/
