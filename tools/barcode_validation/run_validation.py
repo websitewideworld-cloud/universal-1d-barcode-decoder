@@ -229,6 +229,13 @@ ZINT_CASE_ARGS: dict[tuple[str, int], list[str]] = {
     ("BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED", 0): ["--cols=4"],
 }
 
+# Zint 2.15 rejects 14-digit ITF-14 / 16-digit DataBar Limited inputs that Zint 2.16 accepts;
+# supply the 13-digit GTIN body so Zint computes the check digit while keeping full expected output.
+ZINT_INPUT_OVERRIDES: dict[tuple[str, int], str] = {
+    ("BARCODE_FORMAT_GS1_DATABAR_LIMITED", 0): "0001234567890",
+    ("BARCODE_FORMAT_ITF_14", 0): "0001234567890",
+}
+
 
 REPORTLAB_GENERATORS: dict[str, tuple[str, list[str]]] = {
     "BARCODE_FORMAT_CODE_11": ("Code11", ["123456", "987654"]),
@@ -330,6 +337,9 @@ def generate_zint_gray(
         cmd.extend(["--filetype=BMP", "-o", str(out_bmp)])
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode != 0 or not out_bmp.exists():
+            err_msg = (proc.stderr or proc.stdout or "").strip()
+            if err_msg:
+                print(f"    zint -b {zint_id} rc={proc.returncode}: {err_msg}", file=sys.stderr)
             return None
         pil_img = Image.open(out_bmp).convert("L")
         arr = np.asarray(pil_img, dtype=np.uint8)
@@ -737,8 +747,14 @@ def run_validation(
             if zid in zint_supported:
                 for p_idx, p in enumerate(payloads):
                     extra = ZINT_CASE_ARGS.get((name, p_idx))
+                    z_input = ZINT_INPUT_OVERRIDES.get((name, p_idx), p)
                     cases.append(
-                        ("zint", f"zint:{zid}", p, lambda zi=zid, pl=p, ex=extra: generate_zint_gray(zi, pl, ex))
+                        (
+                            "zint",
+                            f"zint:{zid}",
+                            p,
+                            lambda zi=zid, zi_in=z_input, ex=extra: generate_zint_gray(zi, zi_in, ex),
+                        )
                     )
 
         for gen_label, p, gbytes, w, h in dart_cases.get(name, []):
