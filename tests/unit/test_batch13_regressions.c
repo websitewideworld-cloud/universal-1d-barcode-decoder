@@ -547,6 +547,40 @@ int main(void) {
         barcode_engine_free_results(res);
     }
 
+    /* 11. Zero-trailing-quiet-zone stop boundary checks (Code 11 & Codabar) */
+    {
+        /* Code 11 "12" (C check = 4): ends exactly at stop bar (pos + 5 == runs.size()) */
+        const int32_t c11_runs[] = {
+            2, 2, 6, 6, 2, 2, /* * + gap */
+            6, 2, 2, 2, 6, 2, /* 1 + gap */
+            2, 6, 2, 2, 6, 2, /* 2 + gap */
+            2, 2, 6, 2, 6, 2, /* 4 + gap */
+            2, 2, 6, 6, 2     /* * (no trailing white run) */
+        };
+        uint8_t c11_img[98 * 16];
+        render_padded_runs(c11_img, 98, 16, 0, 1, c11_runs, sizeof(c11_runs) / sizeof(c11_runs[0]));
+        barcode_result_list_t *res = NULL;
+        barcode_status_t st = barcode_engine_decode_gray(engine, c11_img, 98, 16, 98, &res);
+        assert(st == BARCODE_STATUS_OK);
+        (void)st;
+        assert(has_format_text(res, BARCODE_FORMAT_CODE_11, "12"));
+        barcode_engine_free_results(res);
+
+        /* Codabar "A1B": ends exactly at stop bar (pos + 7 == runs.size()) */
+        const int32_t codabar_runs[] = {
+            2, 2, 6, 6, 2, 6, 2, 2, /* A + gap */
+            2, 2, 2, 2, 6, 6, 2, 2, /* 1 + gap */
+            2, 6, 2, 6, 2, 2, 6     /* B (no trailing white run) */
+        };
+        uint8_t cb_img[74 * 16];
+        render_padded_runs(cb_img, 74, 16, 0, 1, codabar_runs,
+                           sizeof(codabar_runs) / sizeof(codabar_runs[0]));
+        st = barcode_engine_decode_gray(engine, cb_img, 74, 16, 74, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_CODABAR, "1"));
+        barcode_engine_free_results(res);
+    }
+
     barcode_engine_destroy(engine);
     return 0;
 }
