@@ -441,25 +441,25 @@ int main(void) {
 
         /* PosiCode A "123456" + CRC negative */
         const int32_t posi_runs[] = {1, 12, 1, 1, 1, 1, 1, 2, 1, 3, 1, 2, 1, 2, 1,  2, 1,
-                                     2, 1,  3, 1, 2, 1, 1, 1, 4, 1, 2, 1, 3, 1, 1,  1, 3,
-                                     1, 2,  1, 2, 1, 3, 1, 1, 1, 3, 1, 3, 1, 2, 1,  4, 1,
-                                     1, 1,  1, 1, 3, 1, 3, 1, 1, 1, 1, 1, 1, 1, 11, 1};
+                                     3, 1,  2, 1, 1, 1, 4, 1, 2, 1, 3, 1, 1, 1, 3,  1, 2,
+                                     1, 2,  1, 3, 1, 1, 1, 3, 1, 3, 1, 2, 1, 4, 1,  1, 1,
+                                     1, 1,  3, 1, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11, 1};
         /* Note: scale PosiCode runs by 2x for clean edge sampling */
         int32_t posi_scaled[67];
         for (size_t i = 0; i < 67; ++i) {
             posi_scaled[i] = posi_runs[i] * 2;
         }
-        uint8_t posi_img[360 * 24];
-        render_padded_runs(posi_img, 360, 24, 20, 1, posi_scaled, 67);
-        st = barcode_engine_decode_gray(engine, posi_img, 360, 24, 360, &res);
+        uint8_t posi_img[400 * 24];
+        render_padded_runs(posi_img, 400, 24, 20, 1, posi_scaled, 67);
+        st = barcode_engine_decode_gray(engine, posi_img, 400, 24, 400, &res);
         assert(st == BARCODE_STATUS_OK);
         assert(has_format_text(res, BARCODE_FORMAT_POSICODE, "123456"));
         barcode_engine_free_results(res);
 
         posi_scaled[45] += 2;
         posi_scaled[47] -= 2;
-        render_padded_runs(posi_img, 360, 24, 20, 1, posi_scaled, 67);
-        barcode_engine_decode_gray(engine, posi_img, 360, 24, 360, &res);
+        render_padded_runs(posi_img, 400, 24, 20, 1, posi_scaled, 67);
+        barcode_engine_decode_gray(engine, posi_img, 400, 24, 400, &res);
         assert(!has_format(res, BARCODE_FORMAT_POSICODE));
         barcode_engine_free_results(res);
 
