@@ -17,6 +17,7 @@ const CASES = [
   { format: 'BARCODE_FORMAT_CHANNEL_CODE', bcid: 'channelcode', payload: '123', expected: '123', opts: {} },
   { format: 'BARCODE_FORMAT_FLATTERMARKEN', bcid: 'flattermarken', payload: '123456', expected: '123456', opts: {} },
   { format: 'BARCODE_FORMAT_BC412', bcid: 'bc412', payload: 'BC41207', expected: 'BC41207', opts: { semi: true } },
+  { format: 'BARCODE_FORMAT_PHARMACODE_ONE_TRACK', bcid: 'pharmacode', payload: '1234', expected: '1234', opts: {} },
   { format: 'BARCODE_FORMAT_PHARMACODE_TWO_TRACK', bcid: 'pharmacode2', payload: '12345', expected: '12345', opts: {} },
   { format: 'BARCODE_FORMAT_AUSTRALIA_POST_STANDARD', bcid: 'auspost', payload: '1139549554', expected: '39549554', opts: {} },
   { format: 'BARCODE_FORMAT_DUTCH_POST_KIX', bcid: 'kix', payload: '1234AB', expected: '1234AB', opts: {} },

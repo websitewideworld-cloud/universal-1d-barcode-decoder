@@ -136,7 +136,7 @@ bool PharmacodeOneTrackDecoder::decode_image(const GrayImageView &view,
     uint32_t common_val = 0;
     int32_t common_orient = 0;
     for (int k = 1; k <= 5; ++k) {
-        int32_t y = (view.height * (10 + k * 8)) / 100; // 18%, 26%, 34%, 42%, 50%
+        int32_t y = (view.height * (30 + k * 8)) / 100; // 38%, 46%, 54%, 62%, 70%
         if (y >= view.height - 1) {
             y = view.height - 2;
         }
@@ -184,7 +184,7 @@ bool PharmacodeOneTrackDecoder::decode_image(const GrayImageView &view,
     agree_count = 0;
     std::vector<uint8_t> col(static_cast<size_t>(view.height));
     for (int k = 1; k <= 5; ++k) {
-        int32_t x = (view.width * (10 + k * 8)) / 100;
+        int32_t x = (view.width * (30 + k * 8)) / 100;
         if (x >= view.width - 1) {
             x = view.width - 2;
         }

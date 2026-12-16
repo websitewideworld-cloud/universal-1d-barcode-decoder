@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import base64
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -185,7 +186,7 @@ ZINT_GENERATORS: dict[str, tuple[int, list[str]]] = {
     "BARCODE_FORMAT_FIM": (49, ["A", "C"]),
     "BARCODE_FORMAT_LOGMARS": (50, ["LOGMARS1K"]),
     "BARCODE_FORMAT_PHARMACODE_ONE_TRACK": (51, ["1234", "9999"]),
-    "BARCODE_FORMAT_PZN": (52, ["1234567"]),
+    "BARCODE_FORMAT_PZN": (52, ["1234562"]),
     "BARCODE_FORMAT_PHARMACODE_TWO_TRACK": (53, ["12345"]),
     "BARCODE_FORMAT_AUSTRALIA_POST_STANDARD": (63, ["12345678"]),
     "BARCODE_FORMAT_AUSTRALIA_POST_REPLY_PAID": (66, ["12345678"]),
@@ -224,6 +225,8 @@ ZINT_CASE_ARGS: dict[tuple[str, int], list[str]] = {
     ("BARCODE_FORMAT_MSI_PLESSEY", 0): ["--vers=1"],
     ("BARCODE_FORMAT_MSI_PLESSEY", 1): ["--vers=3"],
     ("BARCODE_FORMAT_GS1_DATABAR_TRUNCATED", 0): ["--height=13"],
+    ("BARCODE_FORMAT_CODABLOCK_F", 0): ["--rows=3"],
+    ("BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED", 0): ["--cols=4"],
 }
 
 
@@ -302,10 +305,14 @@ def query_zint_supported_ids() -> set[int]:
     if proc.returncode != 0:
         return set()
     supported: set[int] = set()
-    for line in proc.stdout.splitlines():
-        m = re.match(r"^\s*(\d+)\s*:", line)
-        if m:
-            supported.add(int(m.group(1)))
+    combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
+    for m in re.finditer(r"(?:^|\s)(\d+)\s+[A-Z0-9_]{2,}", combined):
+        supported.add(int(m.group(1)))
+    if not supported:
+        for line in combined.splitlines():
+            m = re.match(r"^\s*(\d+)\s*:", line)
+            if m:
+                supported.add(int(m.group(1)))
     return supported
 
 
@@ -636,6 +643,31 @@ def generate_spec_cases() -> dict[str, list[tuple[str, str, bytes, int, int]]]:
     return cases
 
 
+def load_shared_manifest(manifest_path: Path) -> dict[str, tuple[str, str, bytes, int, int]]:
+    loaded: dict[str, tuple[str, str, bytes, int, int]] = {}
+    if not manifest_path.exists():
+        return loaded
+    for item in json.loads(manifest_path.read_text(encoding="utf-8")):
+        if item.get("status", "TESTABLE") != "TESTABLE":
+            continue
+        raw = base64.b64decode(item["gray_b64"])
+        expected_hash = item.get("sha256")
+        if expected_hash:
+            actual_hash = hashlib.sha256(raw).hexdigest()
+            if actual_hash != expected_hash:
+                raise ValueError(
+                    f"Shared fixture SHA-256 mismatch for {item['name']}: expected {expected_hash}, got {actual_hash}"
+                )
+        loaded[item["name"]] = (
+            item["generator"],
+            item["expected"],
+            raw,
+            int(item["width"]),
+            int(item["height"]),
+        )
+    return loaded
+
+
 def load_bwip_cases() -> dict[str, list[tuple[str, str, bytes, int, int]]]:
     loaded: dict[str, list[tuple[str, str, bytes, int, int]]] = {}
     node = shutil.which("node")
@@ -674,6 +706,7 @@ def run_validation(
         engine = lib.barcode_engine_create()
 
     zint_supported = query_zint_supported_ids()
+    shared_cases = load_shared_manifest(FLUTTER_FIXTURES)
     dart_cases = load_dart_manifests(extra_dirs or [])
     bwip_cases = load_bwip_cases()
     spec_cases = generate_spec_cases()
@@ -717,6 +750,13 @@ def run_validation(
 
         for gen_label, p, gbytes, w, h in spec_cases.get(name, []):
             cases.append(("spec", gen_label, p, lambda gb=gbytes, ww=w, hh=h: (gb, ww, hh)))
+
+        if name in shared_cases:
+            s_lbl, s_exp, s_gb, s_w, s_h = shared_cases[name]
+            s_fam = s_lbl.split(":", 1)[0]
+            already = any(lbl == s_lbl and pl == s_exp for _, lbl, pl, _ in cases)
+            if not already:
+                cases.append((s_fam, s_lbl, s_exp, lambda gb=s_gb, ww=s_w, hh=s_h: (gb, ww, hh)))
 
         if not cases:
             if name in REFERENCE_UNAVAILABLE_FORMATS:
@@ -894,7 +934,9 @@ def run_validation(
         f"Validated {len(results)} formats: passing={passed_fmts} (multi_gen={multi_gen_fmts}), "
         f"failing={failed_fmts}, unavailable={unavail_fmts}, neg_errors={len(neg_errors)} -> {RESULTS_JSON}"
     )
-    return 1 if (any(r.failed > 0 for r in results) or neg_errors) else 0
+    if len(results) != len(formats) or unavail_fmts > 0 or failed_fmts > 0 or neg_errors:
+        return 1
+    return 0
 
 
 def main() -> int:
@@ -909,15 +951,15 @@ def main() -> int:
         help="Optional directory with dart_manifest.json or manifest.json + PGM fixtures",
     )
     parser.add_argument(
-        "--no-export-flutter",
+        "--export-flutter",
         action="store_true",
-        help="Do not overwrite tools/flutter_barcode_test_app/assets/validation_fixtures.json",
+        help="Overwrite tools/flutter_barcode_test_app/assets/validation_fixtures.json from live results",
     )
     args = parser.parse_args()
     return run_validation(
         find_shared_library(args.lib),
         extra_dirs=args.extra_dir,
-        export_flutter=not args.no_export_flutter,
+        export_flutter=args.export_flutter,
     )
 
 
