@@ -568,14 +568,14 @@ int main(void) {
 
         /* Codabar "A1B": ends exactly at stop bar (pos + 7 == runs.size()) */
         const int32_t codabar_runs[] = {
-            2, 2, 6, 6, 2, 6, 2, 2, /* A + gap */
-            2, 2, 2, 2, 6, 6, 2, 2, /* 1 + gap */
-            2, 6, 2, 6, 2, 2, 6     /* B (no trailing white run) */
+            2, 2, 6, 6, 2, 6, 2, 2, /* A + gap (28px) */
+            2, 2, 2, 2, 6, 6, 2, 2, /* 1 + gap (24px) */
+            2, 6, 2, 6, 2, 2, 6     /* B (26px, total 78px, no trailing white run) */
         };
-        uint8_t cb_img[74 * 16];
-        render_padded_runs(cb_img, 74, 16, 0, 1, codabar_runs,
+        uint8_t cb_img[78 * 16];
+        render_padded_runs(cb_img, 78, 16, 0, 1, codabar_runs,
                            sizeof(codabar_runs) / sizeof(codabar_runs[0]));
-        st = barcode_engine_decode_gray(engine, cb_img, 74, 16, 74, &res);
+        st = barcode_engine_decode_gray(engine, cb_img, 78, 16, 78, &res);
         assert(st == BARCODE_STATUS_OK);
         assert(has_format_text(res, BARCODE_FORMAT_CODABAR, "1"));
         barcode_engine_free_results(res);
