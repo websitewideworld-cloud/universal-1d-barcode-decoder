@@ -60,7 +60,15 @@ const CASES = [
   { format: 'BARCODE_FORMAT_ISSN', bcid: 'issn', payload: '0378-5955', expected: '9770378595002', opts: {} },
   { format: 'BARCODE_FORMAT_DAFT', bcid: 'daft', payload: 'DAFTDAFT', expected: 'DAFTDAFT', opts: {} },
   { format: 'BARCODE_FORMAT_NEC_2_OF_5', bcid: 'coop2of5', payload: '123456', expected: '123456', opts: {} },
-  { format: 'BARCODE_FORMAT_POSICODE', bcid: 'posicode', payload: '123456', expected: '123456', opts: {} }
+  { format: 'BARCODE_FORMAT_POSICODE', bcid: 'posicode', payload: '123456', expected: '123456', opts: {} },
+  { format: 'BARCODE_FORMAT_LOGMARS', bcid: 'code39', payload: 'LOGMARS1', expected: 'LOGMARS1', opts: { includecheck: true } },
+  { format: 'BARCODE_FORMAT_VIN', bcid: 'code39', payload: '1M8GDM9AXKP042788', expected: '1M8GDM9AXKP042788', opts: {} },
+  { format: 'BARCODE_FORMAT_DPD', bcid: 'code128', payload: '%001234567890123456789012345', expected: '%001234567890123456789012345', opts: {} },
+  { format: 'BARCODE_FORMAT_AUSTRALIA_POST_REPLY_PAID', bcid: 'auspost', payload: '4539549554', expected: '39549554', opts: {} },
+  { format: 'BARCODE_FORMAT_AUSTRALIA_POST_ROUTING', bcid: 'auspost', payload: '8739549554', expected: '39549554', opts: {} },
+  { format: 'BARCODE_FORMAT_AUSTRALIA_POST_REDIRECTION', bcid: 'auspost', payload: '9239549554', expected: '39549554', opts: {} },
+  { format: 'BARCODE_FORMAT_SINGAPORE_POST', bcid: 'royalmail', payload: '569933', expected: '569933', opts: {} },
+  { format: 'BARCODE_FORMAT_CHINA_POST', bcid: 'datalogic2of5', payload: '12345678901', expected: '12345678901', opts: {} }
 ];
 
 const manifest = [];

@@ -477,6 +477,89 @@ int main(void) {
         assert(st == BARCODE_STATUS_OK);
         assert(has_format_text(res, BARCODE_FORMAT_NEC_2_OF_5, "123456"));
         barcode_engine_free_results(res);
+
+        /* UPU S18d 57-bar "J18CUSA8E6N062315014880T" & 75-bar "J18DUSA8E6N000000123456T" + RS neg
+         */
+        const char *s18_57 = "FDFDFFAADATFADFTDADFATFDDTDDTDDADFDFDFFDFTFTAFDFFATATTFAD";
+        uint8_t s18_img[340 * 24];
+        render_postal_bars(s18_img, 340, 24, s18_57);
+        st = barcode_engine_decode_gray(engine, s18_img, 340, 24, 340, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_UPU_ID_TAG, "J18CUSA8E6N062315014880T"));
+        barcode_engine_free_results(res);
+
+        const char *s18_75 =
+            "FTFDFFAADATFADFTDADFFFFFFFATDFDADFDAFFFFFFDAFAFTTAFDTFDADDTFADTADFFTTDATTFF";
+        render_postal_bars(s18_img, 340, 24, s18_75);
+        st = barcode_engine_decode_gray(engine, s18_img, 340, 24, 340, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_UPU_ID_TAG, "J18DUSA8E6N000000123456T"));
+        barcode_engine_free_results(res);
+
+        char s18_bad[80];
+        strcpy(s18_bad, s18_57);
+        s18_bad[10] = (s18_bad[10] == 'F') ? 'A' : 'F';
+        render_postal_bars(s18_img, 340, 24, s18_bad);
+        barcode_engine_decode_gray(engine, s18_img, 340, 24, 340, &res);
+        assert(!has_format(res, BARCODE_FORMAT_UPU_ID_TAG));
+        barcode_engine_free_results(res);
+
+        /* Kodak CAT 845 9380 4-bar Patch Code ("1" = N,N,W,W; "T" = W,N,W,N) */
+        const int32_t patch1_runs[] = {2, 2, 2, 2, 5, 2, 5};
+        uint8_t patch_img[80 * 24];
+        render_padded_runs(patch_img, 80, 24, 16, 1, patch1_runs, 7);
+        st = barcode_engine_decode_gray(engine, patch_img, 80, 24, 80, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_PATCH_CODE, "1"));
+        barcode_engine_free_results(res);
+
+        const int32_t patcht_runs[] = {5, 2, 2, 2, 5, 2, 2};
+        render_padded_runs(patch_img, 80, 24, 16, 1, patcht_runs, 7);
+        st = barcode_engine_decode_gray(engine, patch_img, 80, 24, 80, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_PATCH_CODE, "T"));
+        barcode_engine_free_results(res);
+
+        /* UPU S18d 57-bar "J18CUSA8E6N062315014880T" & 75-bar "J18DUSA8E6N000000123456T" + RS neg */
+        const char *s18_57 = "FDFDFFAADATFADFTDADFATFDDTDDTDDADFDFDFFDFTFTAFDFFATATTFAD";
+        uint8_t s18_img[340 * 24];
+        render_postal_bars(s18_img, 340, 24, s18_57);
+        st = barcode_engine_decode_gray(engine, s18_img, 340, 24, 340, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_UPU_ID_TAG, "J18CUSA8E6N062315014880T"));
+        barcode_engine_free_results(res);
+
+        const char *s18_75 =
+            "FTFDFFAADATFADFTDADFFFFFFFATDFDADFDAFFFFFFDAFAFTTAFDTFDADDTFADTADFFTTDATTFF";
+        render_postal_bars(s18_img, 340, 24, s18_75);
+        st = barcode_engine_decode_gray(engine, s18_img, 340, 24, 340, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_UPU_ID_TAG, "J18DUSA8E6N000000123456T"));
+        barcode_engine_free_results(res);
+
+        char s18_bad[80];
+        strcpy(s18_bad, s18_57);
+        s18_bad[10] = (s18_bad[10] == 'F') ? 'A' : 'F';
+        render_postal_bars(s18_img, 340, 24, s18_bad);
+        barcode_engine_decode_gray(engine, s18_img, 340, 24, 340, &res);
+        assert(!has_format(res, BARCODE_FORMAT_UPU_ID_TAG));
+        barcode_engine_free_results(res);
+
+        /* Kodak CAT 845 9380 4-bar Patch Code ("1" = N,N,W,W; "T" = W,N,W,N) */
+        const int32_t patch1_runs[] = {2, 2, 2, 2, 5, 2, 5};
+        uint8_t patch_img[80 * 24];
+        render_padded_runs(patch_img, 80, 24, 16, 1, patch1_runs, 7);
+        st = barcode_engine_decode_gray(engine, patch_img, 80, 24, 80, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_PATCH_CODE, "1"));
+        barcode_engine_free_results(res);
+
+        const int32_t patcht_runs[] = {5, 2, 2, 2, 5, 2, 2};
+        render_padded_runs(patch_img, 80, 24, 16, 1, patcht_runs, 7);
+        st = barcode_engine_decode_gray(engine, patch_img, 80, 24, 80, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_PATCH_CODE, "T"));
+        barcode_engine_free_results(res);
     }
 
     /* 10. Negative buffer checks: all-white, all-black, checkerboard must produce 0 results */

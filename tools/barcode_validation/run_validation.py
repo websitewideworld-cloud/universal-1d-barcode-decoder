@@ -69,9 +69,7 @@ class FormatResult:
     oracle_agreements: int = 0
 
 
-REFERENCE_UNAVAILABLE_FORMATS = {
-    "BARCODE_FORMAT_UPU_ID_TAG": "Proprietary UPU S18/S48 4-State tables/RS not published",
-}
+REFERENCE_UNAVAILABLE_FORMATS = {}
 
 
 def parse_c_api_formats(header_path: Path) -> list[tuple[str, int]]:
@@ -505,6 +503,139 @@ def load_dart_manifests(extra_dirs: list[Path]) -> dict[str, list[tuple[str, str
     return loaded
 
 
+def _render_runs_gray(runs: list[int], scale: int = 3, height: int = 40, pad_x: int = 24, pad_y: int = 12) -> tuple[bytes, int, int]:
+    width = pad_x * 2 + sum(runs) * scale
+    total_h = pad_y * 2 + height
+    buf = bytearray([255] * (width * total_h))
+    x = pad_x
+    is_bar = True
+    for r in runs:
+        w = r * scale
+        if is_bar:
+            for y in range(pad_y, pad_y + height):
+                row_off = y * width + x
+                buf[row_off:row_off + w] = b"\x00" * w
+        x += w
+        is_bar = not is_bar
+    return bytes(buf), width, total_h
+
+
+def _render_4state_gray(states: str, pitch: int = 4, bar_w: int = 2, height: int = 30, pad_x: int = 16, pad_y: int = 8) -> tuple[bytes, int, int]:
+    width = pad_x * 2 + len(states) * pitch
+    total_h = pad_y * 2 + height
+    buf = bytearray([255] * (width * total_h))
+    t0 = pad_y + height // 3
+    t1 = pad_y + (2 * height) // 3
+    for idx, ch in enumerate(states):
+        x = pad_x + idx * pitch
+        y0 = pad_y if ch in ("F", "H", "A") else t0
+        y1 = (pad_y + height) if ch in ("F", "H", "D") else t1
+        for y in range(y0, y1):
+            row_off = y * width + x
+            buf[row_off:row_off + bar_w] = b"\x00" * bar_w
+    return bytes(buf), width, total_h
+
+
+def generate_spec_cases() -> dict[str, list[tuple[str, str, bytes, int, int]]]:
+    """Specification-backed fixture generators for formats lacking third-party encoders."""
+    cases: dict[str, list[tuple[str, str, bytes, int, int]]] = {}
+
+    # 1. Kodak CAT No. 845 9380 4-bar Patch Code (1, 2, 3, 4, 6, T)
+    patch_patterns = {
+        "1": [2, 2, 2, 2, 5, 2, 5],
+        "2": [5, 2, 2, 2, 2, 2, 5],
+        "3": [2, 2, 5, 2, 2, 2, 5],
+        "4": [2, 2, 5, 2, 5, 2, 2],
+        "6": [5, 2, 5, 2, 2, 2, 2],
+        "T": [5, 2, 2, 2, 5, 2, 2],
+    }
+    for name, pat in patch_patterns.items():
+        gb, w, h = _render_runs_gray(pat, scale=2, height=32, pad_x=20, pad_y=8)
+        cases.setdefault("BARCODE_FORMAT_PATCH_CODE", []).append(("spec:kodak_cat8459380", name, gb, w, h))
+
+    # 2. Canada Post PostBar C10 / D22 / G12 (US Patent 5,602,382)
+    hadt = "HADT"
+    zchars = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    zbars = [
+        "HHT","HHH","HHA","HHD","HAH","HAA","HAD","HDH","HDA","HDD","AHH","AHA","AHD","AAH",
+        "AAA","AAD","ADH","ADA","ADD","DHH","DHA","DHD","DAH","DAA","DAD","DDH","DDA","DDD",
+        "THH","THA","THD","TAH","TAA","TAD","TDH","TDA","TDD",
+    ]
+    achars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    abars = [
+        "HHD","HAH","HAA","HAD","HDH","HDA","HDD","HHA","AHA","AHD","AAH","AAA","HHH",
+        "ADH","ADA","ADD","DHH","DHA","DHD","DAH","DAA","DAD","DDH","DDA","DDD","AHH",
+    ]
+    nbars = ["HH","HA","HD","AH","AA","AD","DH","DA","DD","TH"]
+    alog = [0] * 128
+    logt = [0] * 64
+    v = 1
+    for i in range(63):
+        alog[i] = v
+        logt[v] = i
+        v *= 2
+        if v >= 64:
+            v ^= 67
+
+    def gf_rs(syms: list[int], nc: int) -> list[int]:
+        g = [1] + [0] * nc
+        for i in range(1, nc + 1):
+            g[i] = g[i - 1]
+            for j in range(i - 1, 0, -1):
+                g[j] = (alog[(logt[g[j]] + i) % 63] if g[j] else 0) ^ g[j - 1]
+            g[0] = alog[(logt[g[0]] + i) % 63] if g[0] else 0
+        reg = [0] * nc
+        for s in syms:
+            fb = s ^ reg[-1]
+            for j in range(nc - 1, 0, -1):
+                reg[j] = reg[j - 1] ^ (alog[(logt[fb] + logt[g[j]]) % 63] if (fb and g[j]) else 0)
+            reg[0] = alog[(logt[fb] + logt[g[0]]) % 63] if (fb and g[0]) else 0
+        return [reg[nc - 1 - i] for i in range(nc)]
+
+    def enc_postbar(code: str, kind: str) -> str:
+        b = "AT" + zbars[zchars.index(code[0])]
+        if kind == "C10":
+            for i in range(3):
+                b += abars[achars.index(code[1 + 2 * i])] + nbars[int(code[2 + 2 * i])]
+            nc, tail = 10, "".join(hadt[int(c)] for c in code[7:])
+        elif kind == "G12":
+            for c in code[1:4]:
+                b += nbars[int(c)]
+            for c in code[4:]:
+                b += zbars[zchars.index(c)]
+            nc, tail = 4, ""
+        else:
+            for i in range(3):
+                b += abars[achars.index(code[1 + 2 * i])] + nbars[int(code[2 + 2 * i])]
+            for c in code[7:]:
+                b += zbars[zchars.index(c)]
+            nc, tail = 4, ""
+        syms = [hadt.index(b[2 + 3 * i]) * 16 + hadt.index(b[3 + 3 * i]) * 4 + hadt.index(b[4 + 3 * i]) for i in range((len(b) - 2) // 3)]
+        for p in gf_rs(syms, nc):
+            b += hadt[(p >> 4) & 3] + hadt[(p >> 2) & 3] + hadt[p & 3]
+        return b + tail + "AT"
+
+    for fmt_name, kind, payloads in [
+        ("BARCODE_FORMAT_POSTBAR_C10", "C10", ["ZK1A0B10123"]),
+        ("BARCODE_FORMAT_POSTBAR_D22", "D22", ["CH0H0H01420NOTEPAPER01"]),
+        ("BARCODE_FORMAT_POSTBAR_G12", "G12", ["9826AB12 3CD"]),
+    ]:
+        for pl in payloads:
+            gb, w, h = _render_4state_gray(enc_postbar(pl, kind))
+            cases.setdefault(fmt_name, []).append(("spec:postbar_us5602382", pl, gb, w, h))
+
+    # 3. UPU S18d 4-State ID-tag (official UPU S18d 57-bar and 75-bar vectors)
+    s18_vectors = [
+        ("J18CUSA8E6N062315014880T", "FDFDFFAADATFADFTDADFATFDDTDDTDDADFDFDFFDFTFTAFDFFATATTFAD"),
+        ("J18DUSA8E6N000000123456T", "FTFDFFAADATFADFTDADFFFFFFFATDFDADFDAFFFFFFDAFAFTTAFDTFDADDTFADTADFFTTDATTFF"),
+    ]
+    for pl, bars in s18_vectors:
+        gb, w, h = _render_4state_gray(bars)
+        cases.setdefault("BARCODE_FORMAT_UPU_ID_TAG", []).append(("spec:upu_s18d", pl, gb, w, h))
+
+    return cases
+
+
 def load_bwip_cases() -> dict[str, list[tuple[str, str, bytes, int, int]]]:
     loaded: dict[str, list[tuple[str, str, bytes, int, int]]] = {}
     node = shutil.which("node")
@@ -545,6 +676,7 @@ def run_validation(
     zint_supported = query_zint_supported_ids()
     dart_cases = load_dart_manifests(extra_dirs or [])
     bwip_cases = load_bwip_cases()
+    spec_cases = generate_spec_cases()
     results: list[FormatResult] = []
     flutter_candidates: dict[str, tuple[int, str, bytes, int, int, str]] = {}
 
@@ -582,6 +714,9 @@ def run_validation(
 
         for gen_label, p, gbytes, w, h in bwip_cases.get(name, []):
             cases.append(("bwip-js", gen_label, p, lambda gb=gbytes, ww=w, hh=h: (gb, ww, hh)))
+
+        for gen_label, p, gbytes, w, h in spec_cases.get(name, []):
+            cases.append(("spec", gen_label, p, lambda gb=gbytes, ww=w, hh=h: (gb, ww, hh)))
 
         if not cases:
             if name in REFERENCE_UNAVAILABLE_FORMATS:

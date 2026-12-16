@@ -35,7 +35,7 @@ This matrix compares the **Universal 1D Barcode Decoder** (`include/barcode/barc
 | Telepen / Telepen Numeric | Native C++ (Image Verified) | Partial | No | Yes | Yes |
 | Pharmacode 1-Track / 2-Track | Native C++ (Image Verified) | No | No | No | Yes |
 | GS1 DataBar (Omni, Ltd, Exp, Stacked) | Native C++ (Image Verified) | Yes | Yes | Yes | Yes |
-| Postal 4-State (RM4SCC, KIX, AusPost, JapanPost, IMb, Mailmark, PostBar) | Native C++ (6 Image Verified; PostBar CTest Verified) | No | No | No | Yes |
+| Postal 4-State (RM4SCC, KIX, AusPost, JapanPost, IMb, Mailmark, PostBar, UPU S18d) | Native C++ (All Image Verified) | No | No | No | Yes |
 | Postal Height (POSTNET, PLANET, CEPNet, FIM) | Native C++ (Image Verified) | No | No | No | Yes |
 | Stacked 1D (Codablock F, Code 16K, Code 49) | Native C++ (Image Verified) | No | No | No | Yes |
-| Industrial (Code 32, PZN, BC412, Channel, Flattermarken, Patch, DX, PosiCode) | Native C++ (7 Image Verified; Patch CTest Verified) | Partial | No | No | Yes |
+| Industrial (Code 32, PZN, BC412, Channel, Flattermarken, Patch, DX, PosiCode) | Native C++ (All 8 Image Verified) | Partial | No | No | Yes |
