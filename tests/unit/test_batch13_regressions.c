@@ -581,6 +581,79 @@ int main(void) {
         barcode_engine_free_results(res);
     }
 
+    /* 12. Real-world robustness regressions: shadow gradient, inverted, border frame, noise */
+    {
+        /* Codabar "A1234B" */
+        const int32_t codabar_runs[] = {
+            2, 2, 6, 6, 2, 6, 2, 2, /* A + gap (28px) */
+            2, 2, 2, 2, 6, 6, 2, 2, /* 1 + gap (24px) */
+            2, 2, 2, 6, 2, 2, 6, 2, /* 2 + gap (24px) */
+            6, 6, 2, 2, 2, 2, 2, 2, /* 3 + gap (24px) */
+            2, 2, 6, 2, 2, 6, 2, 2, /* 4 + gap (24px) */
+            2, 6, 2, 6, 2, 2, 6     /* B (26px) => total 150px */
+        };
+        const int32_t w = 190;
+        const int32_t h = 40;
+        uint8_t img[190 * 40];
+        barcode_result_list_t *res = NULL;
+
+        /* 12a. Strong horizontal shadow gradient */
+        render_padded_runs(img, w, h, 20, 1, codabar_runs,
+                           sizeof(codabar_runs) / sizeof(codabar_runs[0]));
+        for (int32_t y = 0; y < h; ++y) {
+            for (int32_t x = 0; x < w; ++x) {
+                float factor = 0.28f + 0.72f * ((float)x / (float)(w - 1));
+                img[y * w + x] = (uint8_t)((float)img[y * w + x] * factor);
+            }
+        }
+        barcode_status_t st = barcode_engine_decode_gray(engine, img, w, h, w, &res);
+        assert(st == BARCODE_STATUS_OK);
+        (void)st;
+        assert(has_format_text(res, BARCODE_FORMAT_CODABAR, "1234"));
+        barcode_engine_free_results(res);
+
+        /* 12b. Inverted reflectance (white bars on black background) */
+        render_padded_runs(img, w, h, 20, 1, codabar_runs,
+                           sizeof(codabar_runs) / sizeof(codabar_runs[0]));
+        for (size_t i = 0; i < sizeof(img); ++i) {
+            img[i] = (uint8_t)(255 - img[i]);
+        }
+        st = barcode_engine_decode_gray(engine, img, w, h, w, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_CODABAR, "1234"));
+        barcode_engine_free_results(res);
+
+        /* 12c. Solid outer border frame around barcode */
+        render_padded_runs(img, w, h, 20, 1, codabar_runs,
+                           sizeof(codabar_runs) / sizeof(codabar_runs[0]));
+        for (int32_t x = 0; x < w; ++x) {
+            img[x] = 0;
+            img[w + x] = 0;
+            img[(h - 2) * w + x] = 0;
+            img[(h - 1) * w + x] = 0;
+        }
+        for (int32_t y = 0; y < h; ++y) {
+            img[y * w] = 0;
+            img[y * w + 1] = 0;
+            img[y * w + (w - 2)] = 0;
+            img[y * w + (w - 1)] = 0;
+        }
+        st = barcode_engine_decode_gray(engine, img, w, h, w, &res);
+        assert(st == BARCODE_STATUS_OK);
+        assert(has_format_text(res, BARCODE_FORMAT_CODABAR, "1234"));
+        barcode_engine_free_results(res);
+
+        /* 12d. Deterministic pseudo-random noise image must yield 0 false positives */
+        uint32_t rng = 0x12345678u;
+        for (size_t i = 0; i < sizeof(img); ++i) {
+            rng = rng * 1664525u + 1013904223u;
+            img[i] = (uint8_t)(rng >> 24);
+        }
+        barcode_engine_decode_gray(engine, img, w, h, w, &res);
+        assert(barcode_engine_get_result_count(res) == 0);
+        barcode_engine_free_results(res);
+    }
+
     barcode_engine_destroy(engine);
     return 0;
 }

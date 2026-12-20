@@ -78,7 +78,6 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         if (start_idx > first_bar && runs[start_idx - 1] < runs[start_idx + 1] * 3) {
             continue;
         }
-        // Start: wide bar, narrow space
         if (runs[start_idx] <= runs[start_idx + 1]) {
             continue;
         }
@@ -86,10 +85,16 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
         std::string digits;
         size_t pos = start_idx + 2;
         bool found_stop = false;
+        int32_t min_sym = std::min(runs[start_idx], runs[start_idx + 1]);
+        int32_t max_sym = std::max(runs[start_idx], runs[start_idx + 1]);
+        if (max_sym * 2 < min_sym * 3) {
+            continue;
+        }
 
         while (pos + 3 <= runs.size()) {
             // Stop: narrow bar, wide space, narrow bar
             if (digits.size() >= 2 && runs[pos] < runs[pos + 1] && runs[pos + 2] < runs[pos + 1] &&
+                runs[pos + 1] * 2 >= std::max(runs[pos], runs[pos + 2]) * 3 &&
                 (pos + 3 == runs.size() || pos + 4 == runs.size() ||
                  runs[pos + 3] >= runs[pos] * 3)) {
                 found_stop = true;
@@ -98,12 +103,22 @@ bool decode_direction(const std::vector<int32_t> &runs, bool starts_with_bar, in
             if (pos + 8 > runs.size()) {
                 break;
             }
+            int32_t dmin = runs[pos];
+            int32_t dmax = runs[pos];
+            for (int k = 1; k < 8; ++k) {
+                dmin = std::min(dmin, runs[pos + k]);
+                dmax = std::max(dmax, runs[pos + k]);
+            }
+            if (dmin <= 0 || dmax * 2 < dmin * 3) {
+                break;
+            }
+            const int32_t thr2 = dmin + dmax;
             int d = 0;
             bool ok = true;
             for (int b = 0; b < 4; ++b) {
                 int32_t bar = runs[pos + b * 2];
                 int32_t space = runs[pos + b * 2 + 1];
-                if (bar <= 0 || space <= 0 || bar == space) {
+                if ((bar * 2 > thr2) == (space * 2 > thr2)) {
                     ok = false;
                     break;
                 }

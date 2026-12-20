@@ -59,6 +59,7 @@ struct ExpPair {
     ExpChar left;
     ExpChar right;
     int finder = 0;
+    int32_t row_y = 0;
 };
 
 ExpChar decode_exp_char(const int32_t *runs, int finder, bool reversed) {
@@ -337,7 +338,8 @@ std::string decode_expanded_pairs(const std::vector<ExpPair> &pairs) {
     return {};
 }
 
-std::vector<ExpPair> parse_row_pairs(const std::vector<int32_t> &runs, size_t start_pos) {
+std::vector<ExpPair> parse_row_pairs(const std::vector<int32_t> &runs, size_t start_pos,
+                                     int32_t row_y = 0) {
     std::vector<ExpPair> row;
     size_t pos = start_pos;
     while (pos + 13 <= runs.size()) {
@@ -355,7 +357,7 @@ std::vector<ExpPair> parse_row_pairs(const std::vector<int32_t> &runs, size_t st
         if (pos + 21 <= runs.size()) {
             cr = decode_exp_char(&runs[pos + 13], f, true);
         }
-        ExpPair pair{cl, cr, f};
+        ExpPair pair{cl, cr, f, row_y};
         row.push_back(pair);
         if (!cr.valid) {
             break;
@@ -366,9 +368,20 @@ std::vector<ExpPair> parse_row_pairs(const std::vector<int32_t> &runs, size_t st
 }
 
 bool match_sequence(const std::map<int, std::vector<ExpPair>> &by_finder, const int *seq,
-                    size_t seq_len, size_t idx, std::vector<ExpPair> &stack,
-                    std::string &out_text) {
+                    size_t seq_len, size_t idx, std::vector<ExpPair> &stack, std::string &out_text,
+                    bool require_multi_row) {
     if (idx == seq_len) {
+        if (require_multi_row) {
+            int32_t min_y = stack.front().row_y;
+            int32_t max_y = stack.front().row_y;
+            for (const auto &sp : stack) {
+                min_y = std::min(min_y, sp.row_y);
+                max_y = std::max(max_y, sp.row_y);
+            }
+            if (max_y - min_y < 4) {
+                return false;
+            }
+        }
         out_text = decode_expanded_pairs(stack);
         return !out_text.empty();
     }
@@ -381,7 +394,7 @@ bool match_sequence(const std::map<int, std::vector<ExpPair>> &by_finder, const 
             continue;
         }
         stack.push_back(p);
-        if (match_sequence(by_finder, seq, seq_len, idx + 1, stack, out_text)) {
+        if (match_sequence(by_finder, seq, seq_len, idx + 1, stack, out_text, require_multi_row)) {
             return true;
         }
         stack.pop_back();
@@ -389,7 +402,8 @@ bool match_sequence(const std::map<int, std::vector<ExpPair>> &by_finder, const 
     return false;
 }
 
-std::string solve_pair_map(const std::map<int, std::vector<ExpPair>> &by_finder) {
+std::string solve_pair_map(const std::map<int, std::vector<ExpPair>> &by_finder,
+                           bool require_multi_row) {
     static const std::vector<std::vector<int>> kSeqs = {{1, -1},
                                                         {1, -2, 2},
                                                         {1, -3, 2, -4},
@@ -413,7 +427,7 @@ std::string solve_pair_map(const std::map<int, std::vector<ExpPair>> &by_finder)
         const auto &seq = kSeqs[static_cast<size_t>(seq_idx)];
         std::vector<ExpPair> stack = {first};
         std::string text;
-        if (match_sequence(by_finder, seq.data(), seq.size(), 1, stack, text)) {
+        if (match_sequence(by_finder, seq.data(), seq.size(), 1, stack, text, require_multi_row)) {
             return text;
         }
     }
@@ -425,25 +439,36 @@ std::string solve_pair_map(const std::map<int, std::vector<ExpPair>> &by_finder)
 bool DataBarExpandedDecoder::decode_scanline(const std::vector<int32_t> &runs, bool starts_with_bar,
                                              int32_t row_y, DecodedSymbol &out_symbol) const {
     const size_t first_bar = starts_with_bar ? 0 : 1;
-    if (first_bar == 0 || runs.size() < first_bar + 30) {
+    if (runs.size() < first_bar + 30) {
         return false;
     }
-    auto row = parse_row_pairs(runs, first_bar + 1);
-    if (row.size() < 2) {
-        return false;
+    auto try_dir = [&](const std::vector<int32_t> &r, size_t off, int32_t deg) -> bool {
+        if (off >= r.size()) {
+            return false;
+        }
+        auto row = parse_row_pairs(r, off, row_y);
+        if (row.size() < 2) {
+            return false;
+        }
+        std::string text = decode_expanded_pairs(row);
+        if (text.empty()) {
+            return false;
+        }
+        out_symbol.format = BARCODE_FORMAT_GS1_DATABAR_EXPANDED;
+        out_symbol.text = std::move(text);
+        out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+        out_symbol.orientation_degrees = deg;
+        out_symbol.bounding_box = barcode_rect_t{0, row_y, 0, 1};
+        out_symbol.decoder_id = "native_databar_expanded";
+        return true;
+    };
+    if (first_bar > 0 && try_dir(runs, first_bar + 1, 0)) {
+        return true;
     }
-    std::string text = decode_expanded_pairs(row);
-    if (text.empty()) {
-        return false;
-    }
-
-    out_symbol.format = BARCODE_FORMAT_GS1_DATABAR_EXPANDED;
-    out_symbol.text = std::move(text);
-    out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
-    out_symbol.orientation_degrees = 0;
-    out_symbol.bounding_box = barcode_rect_t{0, row_y, 0, 1};
-    out_symbol.decoder_id = "native_databar_expanded";
-    return true;
+    std::vector<int32_t> rev_runs(runs.rbegin(), runs.rend());
+    bool rev_bar = (runs.size() % 2 == 0) ? !starts_with_bar : starts_with_bar;
+    const size_t rev_first = rev_bar ? 0 : 1;
+    return rev_first > 0 && try_dir(rev_runs, rev_first + 1, 180);
 }
 
 bool DataBarExpandedDecoder::decode_expanded_image(const GrayImageView &view, barcode_format_t fmt,
@@ -451,58 +476,64 @@ bool DataBarExpandedDecoder::decode_expanded_image(const GrayImageView &view, ba
     if (!view.is_valid() || view.height < 24) {
         return false;
     }
-    std::map<int, std::vector<ExpPair>> by_finder;
-    std::vector<int32_t> runs;
-    int distinct_pair_rows = 0;
-    const int32_t step = std::max<int32_t>(1, view.height / 32);
-    for (int32_t y = 0; y < view.height; y += step) {
-        bool starts_with_bar = false;
-        extract_run_lengths(view.row(y), view.width, runs, starts_with_bar);
-        if (runs.size() < 16) {
-            continue;
-        }
-        bool row_had_new = false;
-        for (size_t offset : {size_t(1), size_t(2)}) {
-            if (offset >= runs.size()) {
+    const bool is_stacked = (fmt == BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED);
+    for (ScanlineMode mode : {ScanlineMode::GlobalMidpoint, ScanlineMode::LocalAdaptive}) {
+        std::map<int, std::vector<ExpPair>> by_finder;
+        std::vector<int32_t> runs;
+        bool single_row_complete = false;
+        int distinct_pair_rows = 0;
+        const int32_t step = std::max<int32_t>(1, view.height / 32);
+        for (int32_t y = 0; y < view.height; y += step) {
+            bool starts_with_bar = false;
+            extract_run_lengths_mode(view.row(y), view.width, mode, false, runs, starts_with_bar);
+            if (runs.size() < 16) {
                 continue;
             }
-            auto row = parse_row_pairs(runs, offset);
-            for (const auto &p : row) {
-                auto &vec = by_finder[p.finder];
-                if (vec.size() < 4) {
-                    bool seen = false;
-                    for (const auto &e : vec) {
-                        if (e.left.value == p.left.value && e.right.value == p.right.value) {
-                            seen = true;
-                            break;
+            bool row_had_new = false;
+            for (size_t offset : {size_t(1), size_t(2)}) {
+                if (offset >= runs.size()) {
+                    continue;
+                }
+                auto row = parse_row_pairs(runs, offset, y);
+                if (row.size() >= 2 && !decode_expanded_pairs(row).empty()) {
+                    single_row_complete = true;
+                }
+                for (const auto &p : row) {
+                    auto &vec = by_finder[p.finder];
+                    if (vec.size() < 4) {
+                        bool seen = false;
+                        for (const auto &e : vec) {
+                            if (e.left.value == p.left.value && e.right.value == p.right.value) {
+                                seen = true;
+                                break;
+                            }
                         }
-                    }
-                    if (!seen) {
-                        vec.push_back(p);
-                        row_had_new = true;
+                        if (!seen) {
+                            vec.push_back(p);
+                            row_had_new = true;
+                        }
                     }
                 }
             }
+            if (row_had_new) {
+                ++distinct_pair_rows;
+            }
         }
-        if (row_had_new) {
-            ++distinct_pair_rows;
+        if (is_stacked && (distinct_pair_rows < 2 || single_row_complete)) {
+            continue;
+        }
+        std::string text = solve_pair_map(by_finder, is_stacked);
+        if (!text.empty()) {
+            out_symbol.format = fmt;
+            out_symbol.text = std::move(text);
+            out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+            out_symbol.orientation_degrees = 0;
+            out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
+            out_symbol.decoder_id = "native_databar_expanded";
+            return true;
         }
     }
-    if (fmt == BARCODE_FORMAT_GS1_DATABAR_EXPANDED_STACKED && distinct_pair_rows < 2) {
-        return false;
-    }
-    std::string text = solve_pair_map(by_finder);
-    if (text.empty()) {
-        return false;
-    }
-
-    out_symbol.format = fmt;
-    out_symbol.text = std::move(text);
-    out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
-    out_symbol.orientation_degrees = 0;
-    out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
-    out_symbol.decoder_id = "native_databar_expanded";
-    return true;
+    return false;
 }
 
 } // namespace barcode

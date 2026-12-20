@@ -24,7 +24,7 @@ int match_2of5_bars(const int32_t *runs) {
     std::sort(sorted, sorted + 5);
     const int32_t max_narrow = sorted[2];
     const int32_t min_wide = sorted[3];
-    if (min_wide <= max_narrow) {
+    if (min_wide * 2 < max_narrow * 3) {
         return -1;
     }
     const int32_t threshold = (max_narrow + min_wide) / 2;
@@ -63,7 +63,7 @@ bool is_datalogic_start(const int32_t *runs) {
 
 bool is_datalogic_stop(const int32_t *runs) {
     // Narrow bar, narrow space, wide bar
-    return runs[2] > runs[0] && runs[2] > runs[1] && runs[0] > 0 && runs[1] > 0 &&
+    return runs[0] > 0 && runs[1] > 0 && runs[2] * 2 >= runs[0] * 3 && runs[2] * 2 >= runs[1] * 3 &&
            std::max(runs[0], runs[1]) * 2 <= std::min(runs[0], runs[1]) * 3;
 }
 
@@ -78,7 +78,7 @@ int match_matrix_datalogic_elem(const int32_t *runs) {
     std::sort(sorted, sorted + 5);
     const int32_t max_narrow = sorted[2];
     const int32_t min_wide = sorted[3];
-    if (min_wide <= max_narrow) {
+    if (min_wide * 2 < max_narrow * 3) {
         return -1;
     }
     const int32_t threshold = (max_narrow + min_wide) / 2;
@@ -112,7 +112,7 @@ bool is_matrix_datalogic_start(const int32_t *runs) {
 
 bool is_matrix_datalogic_stop(const int32_t *runs) {
     // 3, 1, 1 (wide bar, narrow space, narrow bar)
-    return runs[0] > runs[1] && runs[0] > runs[2] && runs[1] > 0 && runs[2] > 0 &&
+    return runs[1] > 0 && runs[2] > 0 && runs[0] * 2 >= runs[1] * 3 && runs[0] * 2 >= runs[2] * 3 &&
            std::max(runs[1], runs[2]) * 2 <= std::min(runs[1], runs[2]) * 3;
 }
 

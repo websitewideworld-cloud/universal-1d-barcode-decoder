@@ -15,16 +15,25 @@ bool PharmacodeTwoTrackDecoder::decode_image(const GrayImageView &view,
         return false;
     }
 
-    // Find vertical bounds of dark pixels
+    // Adaptive column thresholds + vertical bounds ignoring full-width frame border rows
+    const std::vector<uint8_t> thr_x =
+        compute_adaptive_column_thresholds(view, view.height / 4, (view.height * 3) / 4);
+    if (thr_x.empty()) {
+        return false;
+    }
     int32_t min_y = view.height;
     int32_t max_y = -1;
     for (int32_t y = 0; y < view.height; ++y) {
         const uint8_t *row = view.row(y);
+        int32_t dark_cnt = 0;
         for (int32_t x = 0; x < view.width; ++x) {
-            if (row[x] < 128) {
-                min_y = std::min(min_y, y);
-                max_y = std::max(max_y, y);
+            if (row[x] < thr_x[static_cast<size_t>(x)]) {
+                ++dark_cnt;
             }
+        }
+        if (dark_cnt >= 2 && dark_cnt * 4 < view.width * 3) {
+            min_y = std::min(min_y, y);
+            max_y = std::max(max_y, y);
         }
     }
     if (max_y < min_y + 3) {
@@ -49,9 +58,10 @@ bool PharmacodeTwoTrackDecoder::decode_image(const GrayImageView &view,
 
     int32_t x = 0;
     while (x < view.width) {
-        bool col_dark = (top_row[x] < 128) || (bot_row[x] < 128);
+        const uint8_t tx = thr_x[static_cast<size_t>(x)];
+        bool col_dark = (top_row[x] < tx) || (bot_row[x] < tx);
         if (!col_dark) {
-            if (mid_row[x] < 128) {
+            if (mid_row[x] < tx) {
                 // Center tracker-only bar indicates 4-state postal (POSTNET/RM4SCC/etc.), not
                 // Two-Track Pharmacode.
                 return false;
@@ -60,7 +70,8 @@ bool PharmacodeTwoTrackDecoder::decode_image(const GrayImageView &view,
             continue;
         }
         int32_t bar_start = x;
-        while (x < view.width && ((top_row[x] < 128) || (bot_row[x] < 128))) {
+        while (x < view.width && ((top_row[x] < thr_x[static_cast<size_t>(x)]) ||
+                                  (bot_row[x] < thr_x[static_cast<size_t>(x)]))) {
             ++x;
         }
         int32_t bw = x - bar_start;
@@ -73,9 +84,19 @@ bool PharmacodeTwoTrackDecoder::decode_image(const GrayImageView &view,
         }
         prev_end = x;
 
-        int32_t cx = (bar_start + x - 1) / 2;
-        bool has_top = top_row[cx] < 128;
-        bool has_bot = bot_row[cx] < 128;
+        int32_t top_dark = 0;
+        int32_t bot_dark = 0;
+        for (int32_t px = bar_start; px < x; ++px) {
+            const uint8_t pt = thr_x[static_cast<size_t>(px)];
+            if (top_row[px] < pt) {
+                ++top_dark;
+            }
+            if (bot_row[px] < pt) {
+                ++bot_dark;
+            }
+        }
+        const bool has_top = (top_dark * 2 >= bw);
+        const bool has_bot = (bot_dark * 2 >= bw);
         if (has_top && has_bot) {
             bars.push_back(BarState::Full);
         } else if (has_top) {

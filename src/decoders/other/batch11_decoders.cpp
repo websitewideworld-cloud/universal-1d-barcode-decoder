@@ -71,15 +71,24 @@ bool Batch11Decoder::decode_image(const GrayImageView &view, DecodedSymbol &out_
         return false;
     }
     // Verify uniform bar and gap pitch on center tracker row so non-postal 1D barcodes never match
+    const std::vector<uint8_t> thr_x =
+        compute_adaptive_column_thresholds(view, view.height / 4, (view.height * 3) / 4);
+    if (thr_x.empty()) {
+        return false;
+    }
     int32_t min_y = view.height;
     int32_t max_y = -1;
     for (int32_t y = 0; y < view.height; ++y) {
         const uint8_t *row = view.row(y);
+        int32_t dark_cnt = 0;
         for (int32_t x = 0; x < view.width; ++x) {
-            if (row[x] < 128) {
-                min_y = std::min(min_y, y);
-                max_y = std::max(max_y, y);
+            if (row[x] < thr_x[static_cast<size_t>(x)]) {
+                ++dark_cnt;
             }
+        }
+        if (dark_cnt >= 3 && dark_cnt * 4 < view.width * 3) {
+            min_y = std::min(min_y, y);
+            max_y = std::max(max_y, y);
         }
     }
     if (max_y <= min_y + 4) {
@@ -95,23 +104,25 @@ bool Batch11Decoder::decode_image(const GrayImageView &view, DecodedSymbol &out_
     int32_t max_sp = 0;
     int32_t prev_end = -1;
     for (int32_t x = 0; x < view.width;) {
-        if (mid[x] >= 128) {
+        if (mid[x] >= thr_x[static_cast<size_t>(x)]) {
             ++x;
             continue;
         }
         int32_t s = x;
-        while (x < view.width && mid[x] < 128) {
+        while (x < view.width && mid[x] < thr_x[static_cast<size_t>(x)]) {
             ++x;
         }
         const int32_t cx = (s + x - 1) / 2;
-        if (mid_prev[cx] >= 128 || mid_next[cx] >= 128) {
+        const uint8_t tcx = thr_x[static_cast<size_t>(cx)];
+        if (mid_prev[cx] >= tcx || mid_next[cx] >= tcx) {
             return false;
         }
         min_bw = std::min(min_bw, x - s);
         max_bw = std::max(max_bw, x - s);
         if (prev_end >= 0) {
             const int32_t gx = (prev_end + s - 1) / 2;
-            if (mid_prev[gx] < 128 || mid_next[gx] < 128) {
+            const uint8_t tgx = thr_x[static_cast<size_t>(gx)];
+            if (mid_prev[gx] < tgx || mid_next[gx] < tgx) {
                 return false;
             }
             min_sp = std::min(min_sp, s - prev_end);

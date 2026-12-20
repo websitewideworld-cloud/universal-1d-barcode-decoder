@@ -59,9 +59,11 @@
 #include "../image/gray_image.hpp"
 
 #include <algorithm>
+#include <map>
 #include <memory>
 #include <new>
 #include <string>
+#include <tuple>
 #include <vector>
 
 struct barcode_engine {
@@ -73,6 +75,194 @@ struct barcode_result_list {
     std::vector<barcode_result_t> items;
 };
 
+static bool is_weak_fallback_format(barcode_format_t fmt) {
+    return fmt == BARCODE_FORMAT_DAFT || fmt == BARCODE_FORMAT_PHARMACODE_ONE_TRACK ||
+           fmt == BARCODE_FORMAT_PHARMACODE_TWO_TRACK;
+}
+
+static bool is_short_unchecksummed_2of5(barcode_format_t fmt, const std::string &text) {
+    if (text.size() > 2) {
+        return false;
+    }
+    return fmt == BARCODE_FORMAT_ITF || fmt == BARCODE_FORMAT_CODE_2_OF_5_STANDARD ||
+           fmt == BARCODE_FORMAT_CODE_2_OF_5_IATA || fmt == BARCODE_FORMAT_CODE_2_OF_5_DATA_LOGIC ||
+           fmt == BARCODE_FORMAT_CODE_2_OF_5_INDUSTRIAL || fmt == BARCODE_FORMAT_MATRIX_2_OF_5 ||
+           fmt == BARCODE_FORMAT_NEC_2_OF_5;
+}
+
+static int32_t min_consensus_hits(int32_t span_dim, barcode_format_t fmt, const std::string &text) {
+    if (span_dim < 4) {
+        return 1;
+    }
+    if (is_short_unchecksummed_2of5(fmt, text) || text.size() <= 1) {
+        return (span_dim >= 16) ? 4 : 2;
+    }
+    return 2;
+}
+
+static void add_unique_symbol(barcode_result_list_t *list, barcode::DecodedSymbol sym) {
+    for (const auto &existing : list->storage) {
+        if (existing.format == sym.format && existing.text == sym.text) {
+            return;
+        }
+    }
+    list->storage.push_back(std::move(sym));
+}
+
+static bool run_image_decoders(barcode_engine_t *engine, const barcode::GrayImageView &view,
+                               bool weak_only, int32_t base_orient, barcode_result_list_t *list) {
+    const size_t before = list->storage.size();
+    for (const auto &decoder : engine->decoders) {
+        const bool is_weak = is_weak_fallback_format(decoder->format());
+        if (weak_only ? !is_weak : is_weak) {
+            continue;
+        }
+        barcode::DecodedSymbol sym;
+        if (decoder->decode_image(view, sym)) {
+            sym.orientation_degrees = (sym.orientation_degrees + base_orient) % 360;
+            add_unique_symbol(list, std::move(sym));
+        }
+    }
+    return list->storage.size() > before;
+}
+
+static bool run_scanline_consensus(barcode_engine_t *engine, const barcode::GrayImageView &view,
+                                   barcode::ScanlineMode mode, bool invert, int32_t num_samples,
+                                   int32_t base_orient, barcode_result_list_t *list) {
+    using Key = std::pair<barcode_format_t, std::string>;
+    struct Vote {
+        int32_t hits = 0;
+        barcode::DecodedSymbol first_sym;
+    };
+
+    std::vector<int32_t> runs;
+    bool found_any = false;
+
+    // Horizontal scanlines across rows
+    {
+        std::map<Key, Vote> votes;
+        const int32_t step = std::max<int32_t>(1, view.height / num_samples);
+        std::vector<uint8_t> smoothed_row;
+        for (int32_t y = 0; y < view.height; y += step) {
+            const uint8_t *row_ptr = view.row(y);
+            if (mode == barcode::ScanlineMode::Subpixel4xSharpen && view.height >= 3) {
+                smoothed_row.resize(static_cast<size_t>(view.width));
+                const uint8_t *rp = view.row(std::max<int32_t>(0, y - 1));
+                const uint8_t *rc = view.row(y);
+                const uint8_t *rn = view.row(std::min<int32_t>(view.height - 1, y + 1));
+                for (int32_t x = 0; x < view.width; ++x) {
+                    smoothed_row[static_cast<size_t>(x)] = static_cast<uint8_t>(
+                        (static_cast<uint32_t>(rp[x]) + 2u * rc[x] + rn[x]) >> 2);
+                }
+                row_ptr = smoothed_row.data();
+            }
+            bool starts_with_bar = false;
+            barcode::extract_run_lengths_mode(row_ptr, view.width, mode, invert, runs,
+                                              starts_with_bar);
+            if (runs.size() < 5) {
+                continue;
+            }
+            for (const auto &decoder : engine->decoders) {
+                if (is_weak_fallback_format(decoder->format())) {
+                    continue;
+                }
+                barcode::DecodedSymbol sym;
+                if (decoder->decode_scanline(runs, starts_with_bar, y, sym)) {
+                    Key k{sym.format, sym.text};
+                    auto &v = votes[k];
+                    if (v.hits == 0) {
+                        sym.orientation_degrees = (sym.orientation_degrees + base_orient) % 360;
+                        v.first_sym = std::move(sym);
+                    }
+                    ++v.hits;
+                }
+            }
+        }
+        for (auto &kv : votes) {
+            const int32_t min_hits =
+                min_consensus_hits(view.height, kv.first.first, kv.first.second);
+            if (kv.second.hits >= min_hits) {
+                add_unique_symbol(list, std::move(kv.second.first_sym));
+                found_any = true;
+            }
+        }
+    }
+    if (found_any) {
+        return true;
+    }
+
+    // Vertical scanlines across columns (handles 90 / 270 deg 1D linear barcodes)
+    {
+        std::map<Key, Vote> votes;
+        const int32_t x_step = std::max<int32_t>(1, view.width / num_samples);
+        std::vector<uint8_t> column(static_cast<size_t>(view.height));
+        for (int32_t x = 0; x < view.width; x += x_step) {
+            for (int32_t y = 0; y < view.height; ++y) {
+                column[static_cast<size_t>(y)] = view.row(y)[x];
+            }
+            bool starts_with_bar = false;
+            barcode::extract_run_lengths_mode(column.data(), view.height, mode, invert, runs,
+                                              starts_with_bar);
+            if (runs.size() < 5) {
+                continue;
+            }
+            for (const auto &decoder : engine->decoders) {
+                if (is_weak_fallback_format(decoder->format())) {
+                    continue;
+                }
+                barcode::DecodedSymbol sym;
+                if (decoder->decode_scanline(runs, starts_with_bar, x, sym)) {
+                    const int32_t col_orient = (sym.orientation_degrees == 180) ? 270 : 90;
+                    sym.orientation_degrees = (col_orient + base_orient) % 360;
+                    sym.bounding_box = barcode_rect_t{x, 0, 1, view.height};
+                    Key k{sym.format, sym.text};
+                    auto &v = votes[k];
+                    if (v.hits == 0) {
+                        v.first_sym = std::move(sym);
+                    }
+                    ++v.hits;
+                }
+            }
+        }
+        for (auto &kv : votes) {
+            const int32_t min_hits =
+                min_consensus_hits(view.width, kv.first.first, kv.first.second);
+            if (kv.second.hits >= min_hits) {
+                add_unique_symbol(list, std::move(kv.second.first_sym));
+                found_any = true;
+            }
+        }
+    }
+    return found_any;
+}
+
+static bool try_structured_view(barcode_engine_t *engine, const barcode::GrayImageView &view,
+                                int32_t base_orient, bool fast_only, barcode_result_list_t *list) {
+    if (run_image_decoders(engine, view, false, base_orient, list)) {
+        return true;
+    }
+    if (run_scanline_consensus(engine, view, barcode::ScanlineMode::GlobalMidpoint, false, 16,
+                               base_orient, list)) {
+        return true;
+    }
+    if (run_scanline_consensus(engine, view, barcode::ScanlineMode::LocalAdaptive, false, 24,
+                               base_orient, list)) {
+        return true;
+    }
+    if (fast_only) {
+        return false;
+    }
+    if (run_scanline_consensus(engine, view, barcode::ScanlineMode::LocalAdaptiveMedian3, false, 24,
+                               base_orient, list)) {
+        return true;
+    }
+    if (run_scanline_consensus(engine, view, barcode::ScanlineMode::Subpixel4xSharpen, false, 24,
+                               base_orient, list)) {
+        return true;
+    }
+    return false;
+}
+
 static barcode_status_t decode_gray_view(barcode_engine_t *engine,
                                          const barcode::GrayImageView &view,
                                          barcode_result_list_t **out_results) {
@@ -81,111 +271,105 @@ static barcode_status_t decode_gray_view(barcode_engine_t *engine,
         return BARCODE_STATUS_OUT_OF_MEMORY;
     }
 
-    for (const auto &decoder : engine->decoders) {
-        // Generic unchecksummed fallback decoders run only after all structured decoders.
-        if (decoder->format() == BARCODE_FORMAT_DAFT ||
-            decoder->format() == BARCODE_FORMAT_PHARMACODE_ONE_TRACK) {
-            continue;
-        }
-        barcode::DecodedSymbol sym;
-        if (decoder->decode_image(view, sym)) {
-            list->storage.push_back(std::move(sym));
+    // Stage 0 & 1: Native 0-deg full view (fast clean -> local adaptive -> median3 -> 4x subpixel)
+    barcode::GrayImageView work_view = view;
+    barcode::GrayImageView stripped;
+    bool has_border = barcode::try_strip_outer_border(view, stripped);
+
+    if (!try_structured_view(engine, work_view, 0, false, list)) {
+        if (has_border) {
+            work_view = stripped;
+            try_structured_view(engine, work_view, 0, false, list);
         }
     }
-    if (!list->storage.empty()) {
-        list->items.reserve(list->storage.size());
-        for (const auto &sym : list->storage) {
-            barcode_result_t item{};
-            item.format = sym.format;
-            item.payload = sym.payload.empty() ? nullptr : sym.payload.data();
-            item.payload_length = sym.payload.size();
-            item.text = sym.text.c_str();
-            item.orientation_degrees = sym.orientation_degrees;
-            item.bounding_box = sym.bounding_box;
-            item.decoder_id = sym.decoder_id.c_str();
-            list->items.push_back(item);
+
+    // Stage 2: 180 / 90 / 270 deg rotations for directional image-based & 180-deg decoders
+    if (list->storage.empty()) {
+        std::vector<uint8_t> rot_buf;
+        for (int deg : {180, 90, 270}) {
+            barcode::GrayImageView rv;
+            if (deg == 180) {
+                rv = barcode::make_rotated_180(work_view, rot_buf);
+            } else if (deg == 90) {
+                rv = barcode::make_rotated_90(work_view, rot_buf);
+            } else {
+                rv = barcode::make_rotated_270(work_view, rot_buf);
+            }
+            if (!rv.is_valid()) {
+                continue;
+            }
+            if (run_image_decoders(engine, rv, false, deg, list) ||
+                (deg == 180 &&
+                 run_scanline_consensus(engine, rv, barcode::ScanlineMode::LocalAdaptive, false, 16,
+                                        deg, list))) {
+                break;
+            }
         }
-        *out_results = list;
-        return BARCODE_STATUS_OK;
     }
 
-    std::vector<int32_t> runs;
-    const int32_t step = std::max<int32_t>(1, view.height / 16);
-
-    for (int32_t y = 0; y < view.height; y += step) {
-        bool starts_with_bar = false;
-        barcode::extract_run_lengths(view.row(y), view.width, runs, starts_with_bar);
-        if (runs.size() < 5) {
-            continue;
+    // Stage 3: Small-angle projection deskew fallback (-15..+15 deg)
+    if (list->storage.empty() && work_view.width >= 20 && work_view.height >= 20) {
+        const auto angles = barcode::estimate_skew_angles(work_view);
+        std::vector<uint8_t> skew_buf;
+        for (float ang : angles) {
+            barcode::GrayImageView sv = barcode::make_rotated_angle(work_view, ang, skew_buf, 255);
+            if (!sv.is_valid()) {
+                continue;
+            }
+            if (run_image_decoders(engine, sv, false, 0, list) ||
+                run_scanline_consensus(engine, sv, barcode::ScanlineMode::LocalAdaptive, false, 24,
+                                       0, list) ||
+                run_scanline_consensus(engine, sv, barcode::ScanlineMode::Subpixel4xSharpen, false,
+                                       24, 0, list)) {
+                break;
+            }
         }
+    }
 
-        for (const auto &decoder : engine->decoders) {
-            barcode::DecodedSymbol sym;
-            if (decoder->decode_scanline(runs, starts_with_bar, y, sym)) {
-                bool duplicate = false;
-                for (const auto &existing : list->storage) {
-                    if (existing.format == sym.format && existing.text == sym.text) {
-                        duplicate = true;
-                        break;
+    // Stage 4: Inverted reflectance (light bars on dark background)
+    if (list->storage.empty()) {
+        std::vector<uint8_t> inv_buf;
+        barcode::GrayImageView iv = barcode::make_inverted(work_view, inv_buf);
+        if (iv.is_valid()) {
+            try_structured_view(engine, iv, 0, false, list);
+        }
+    }
+
+    // Stage 5: Unchecksummed fallback decoders in strict specificity order
+    // (Pharmacode Two-Track -> Pharmacode One-Track -> DAFT)
+    if (list->storage.empty()) {
+        auto try_weak_format = [&](barcode_format_t target_fmt, const barcode::GrayImageView &v,
+                                   int32_t deg) -> bool {
+            for (const auto &decoder : engine->decoders) {
+                if (decoder->format() == target_fmt) {
+                    barcode::DecodedSymbol sym;
+                    if (decoder->decode_image(v, sym)) {
+                        sym.orientation_degrees = (sym.orientation_degrees + deg) % 360;
+                        add_unique_symbol(list, std::move(sym));
+                        return true;
                     }
                 }
-                if (!duplicate) {
-                    list->storage.push_back(std::move(sym));
-                }
+            }
+            return false;
+        };
+
+        for (barcode_format_t weak_fmt :
+             {BARCODE_FORMAT_PHARMACODE_TWO_TRACK, BARCODE_FORMAT_PHARMACODE_ONE_TRACK,
+              BARCODE_FORMAT_DAFT}) {
+            if (try_weak_format(weak_fmt, work_view, 0)) {
+                break;
             }
         }
-    }
-
-    const int32_t x_step = std::max<int32_t>(1, view.width / 16);
-    std::vector<uint8_t> column(static_cast<size_t>(view.height));
-    for (int32_t x = 0; x < view.width; x += x_step) {
-        for (int32_t y = 0; y < view.height; ++y) {
-            column[static_cast<size_t>(y)] = view.row(y)[x];
-        }
-
-        bool starts_with_bar = false;
-        runs.clear();
-        barcode::extract_run_lengths(column.data(), view.height, runs, starts_with_bar);
-        if (runs.size() < 5) {
-            continue;
-        }
-
-        for (const auto &decoder : engine->decoders) {
-            barcode::DecodedSymbol sym;
-            if (decoder->decode_scanline(runs, starts_with_bar, x, sym)) {
-                sym.orientation_degrees = sym.orientation_degrees == 180 ? 270 : 90;
-                sym.bounding_box = barcode_rect_t{x, 0, 1, view.height};
-
-                bool duplicate = false;
-                for (const auto &existing : list->storage) {
-                    if (existing.format == sym.format && existing.text == sym.text) {
-                        duplicate = true;
+        if (list->storage.empty()) {
+            std::vector<uint8_t> inv_buf;
+            barcode::GrayImageView iv = barcode::make_inverted(work_view, inv_buf);
+            if (iv.is_valid()) {
+                for (barcode_format_t weak_fmt :
+                     {BARCODE_FORMAT_PHARMACODE_TWO_TRACK, BARCODE_FORMAT_PHARMACODE_ONE_TRACK,
+                      BARCODE_FORMAT_DAFT}) {
+                    if (try_weak_format(weak_fmt, iv, 0)) {
                         break;
                     }
-                }
-                if (!duplicate) {
-                    list->storage.push_back(std::move(sym));
-                }
-            }
-        }
-    }
-
-    if (list->storage.empty()) {
-        for (const auto &decoder : engine->decoders) {
-            if (decoder->format() == BARCODE_FORMAT_PHARMACODE_ONE_TRACK) {
-                barcode::DecodedSymbol sym;
-                if (decoder->decode_image(view, sym)) {
-                    list->storage.push_back(std::move(sym));
-                }
-            }
-        }
-    }
-    if (list->storage.empty()) {
-        for (const auto &decoder : engine->decoders) {
-            if (decoder->format() == BARCODE_FORMAT_DAFT) {
-                barcode::DecodedSymbol sym;
-                if (decoder->decode_image(view, sym)) {
-                    list->storage.push_back(std::move(sym));
                 }
             }
         }

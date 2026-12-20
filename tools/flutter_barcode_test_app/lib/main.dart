@@ -21,6 +21,78 @@ class UniversalBarcodeTestApp extends StatelessWidget {
   }
 }
 
+class GrayImage {
+  GrayImage(this.data, this.width, this.height);
+  final Uint8List data;
+  final int width;
+  final int height;
+}
+
+GrayImage transformRot180(Uint8List src, int w, int h) {
+  final dst = Uint8List(w * h);
+  for (var y = 0; y < h; y++) {
+    final sy = (h - 1 - y) * w;
+    final dy = y * w;
+    for (var x = 0; x < w; x++) {
+      dst[dy + x] = src[sy + (w - 1 - x)];
+    }
+  }
+  return GrayImage(dst, w, h);
+}
+
+GrayImage transformRot90(Uint8List src, int w, int h) {
+  final dst = Uint8List(w * h);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      dst[x * h + (h - 1 - y)] = src[y * w + x];
+    }
+  }
+  return GrayImage(dst, h, w);
+}
+
+GrayImage transformInverted(Uint8List src, int w, int h) {
+  final dst = Uint8List(src.length);
+  for (var i = 0; i < src.length; i++) {
+    dst[i] = 255 - src[i];
+  }
+  return GrayImage(dst, w, h);
+}
+
+GrayImage transformShadow(Uint8List src, int w, int h) {
+  final dst = Uint8List(src.length);
+  final denom = w > 1 ? (w - 1) : 1;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final f = 0.30 + 0.70 * (x / denom);
+      dst[y * w + x] = (src[y * w + x] * f).round().clamp(0, 255);
+    }
+  }
+  return GrayImage(dst, w, h);
+}
+
+GrayImage transformLowContrast(Uint8List src, int w, int h) {
+  final dst = Uint8List(src.length);
+  for (var i = 0; i < src.length; i++) {
+    dst[i] = (128.0 + (src[i] - 128.0) * 0.55).round().clamp(0, 255);
+  }
+  return GrayImage(dst, w, h);
+}
+
+GrayImage transformNoise(Uint8List src, int w, int h, int seed) {
+  final dst = Uint8List.fromList(src);
+  var s = seed & 0x7FFFFFFF;
+  for (var i = 0; i < dst.length; i++) {
+    s = (s * 1103515245 + 12345) & 0x7FFFFFFF;
+    final r = (s >> 16) % 200;
+    if (r == 0) {
+      dst[i] = 0;
+    } else if (r == 1) {
+      dst[i] = 255;
+    }
+  }
+  return GrayImage(dst, w, h);
+}
+
 class FormatValidationEntry {
   FormatValidationEntry({
     required this.name,
@@ -32,6 +104,8 @@ class FormatValidationEntry {
     required this.status,
     required this.elapsedMs,
     this.notes = '',
+    this.robustPassed = 0,
+    this.robustTotal = 0,
   });
 
   final String name;
@@ -43,6 +117,8 @@ class FormatValidationEntry {
   final String status; // PASS, FAIL, GENERATOR_UNAVAILABLE, REFERENCE_UNAVAILABLE
   final double elapsedMs;
   final String notes;
+  final int robustPassed;
+  final int robustTotal;
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -54,6 +130,8 @@ class FormatValidationEntry {
         'status': status,
         'elapsed_ms': elapsedMs,
         'notes': notes,
+        'robust_passed': robustPassed,
+        'robust_total': robustTotal,
       };
 }
 
@@ -154,7 +232,11 @@ class _DashboardPageState extends State<DashboardPage> {
   int _failed = 0;
   int _genUnavailable = 0;
   int _refUnavailable = 0;
+  int _robustPassed = 0;
+  int _robustTotal = 0;
+  int _negFalsePositives = 0;
   bool? _negativeSafetyOk;
+  String _modeLabel = 'Clean';
   String _filter = 'ALL';
 
   final List<FormatValidationEntry> _entries = [];
@@ -172,19 +254,23 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
-  Future<void> _runAutomatedValidation() async {
+  Future<void> _runAutomatedValidation({bool includeRobustness = false}) async {
     if (_engine == null || _running) return;
     final raw = await rootBundle.loadString('assets/validation_fixtures.json');
     final List<dynamic> fixtures = jsonDecode(raw) as List<dynamic>;
 
     setState(() {
       _running = true;
+      _modeLabel = includeRobustness ? 'Clean + Robustness Smoke' : 'Clean';
       _progressDone = 0;
       _progressTotal = fixtures.length;
       _passed = 0;
       _failed = 0;
       _genUnavailable = 0;
       _refUnavailable = 0;
+      _robustPassed = 0;
+      _robustTotal = 0;
+      _negFalsePositives = 0;
       _independentCount = 0;
       _variantCount = 0;
       _negativeSafetyOk = null;
@@ -196,6 +282,8 @@ class _DashboardPageState extends State<DashboardPage> {
     var failed = 0;
     var genUnavail = 0;
     var refUnavail = 0;
+    var robustPassed = 0;
+    var robustTotal = 0;
     var indep = 0;
     var variant = 0;
     final newEntries = <FormatValidationEntry>[];
@@ -244,6 +332,39 @@ class _DashboardPageState extends State<DashboardPage> {
         final actualDesc = results.isEmpty
             ? 'none'
             : results.map((r) => '${r.format}:${r.text}').join(', ');
+
+        var rPass = 0;
+        var rTot = 0;
+        final rFailedNames = <String>[];
+        if (includeRobustness) {
+          final cases = <String, GrayImage>{
+            'rot180': transformRot180(gray, w, h),
+            'rot90': transformRot90(gray, w, h),
+            'inv': transformInverted(gray, w, h),
+            'shadow': transformShadow(gray, w, h),
+            'lowc': transformLowContrast(gray, w, h),
+            'sp': transformNoise(gray, w, h, cid * 997 + 13),
+          };
+          for (final entry in cases.entries) {
+            rTot++;
+            robustTotal++;
+            final img = entry.value;
+            final rr = _engine!.decodeGray(img.data, img.width, img.height, img.width);
+            final ok = rr.any(
+                (r) => r.format == cid && payloadMatches(name, r.text, expected));
+            if (ok) {
+              rPass++;
+              robustPassed++;
+            } else {
+              rFailedNames.add(entry.key);
+            }
+          }
+        }
+
+        final note = includeRobustness && rFailedNames.isNotEmpty
+            ? 'Missed: ${rFailedNames.join(",")}'
+            : '';
+
         if (matched) {
           passed++;
           newEntries.add(FormatValidationEntry(
@@ -255,6 +376,9 @@ class _DashboardPageState extends State<DashboardPage> {
             actual: actualDesc,
             status: 'PASS',
             elapsedMs: double.parse(ms.toStringAsFixed(2)),
+            notes: note,
+            robustPassed: rPass,
+            robustTotal: rTot,
           ));
         } else {
           failed++;
@@ -267,18 +391,22 @@ class _DashboardPageState extends State<DashboardPage> {
             actual: actualDesc,
             status: 'FAIL',
             elapsedMs: double.parse(ms.toStringAsFixed(2)),
-            notes: 'Mismatch or not found',
+            notes: 'Mismatch or not found${note.isEmpty ? "" : "; $note"}',
+            robustPassed: rPass,
+            robustTotal: rTot,
           ));
         }
       }
 
-      if (idx % 8 == 7 || idx == fixtures.length - 1) {
+      if (idx % 4 == 3 || idx == fixtures.length - 1) {
         setState(() {
           _progressDone = idx + 1;
           _passed = passed;
           _failed = failed;
           _genUnavailable = genUnavail;
           _refUnavailable = refUnavail;
+          _robustPassed = robustPassed;
+          _robustTotal = robustTotal;
           _independentCount = indep;
           _variantCount = variant;
         });
@@ -288,14 +416,26 @@ class _DashboardPageState extends State<DashboardPage> {
 
     final blank = Uint8List(64 * 32)..fillRange(0, 64 * 32, 255);
     final black = Uint8List(64 * 32);
-    final negOk = _engine!.decodeGray(blank, 64, 32, 64).isEmpty &&
-        _engine!.decodeGray(black, 64, 32, 64).isEmpty;
+    final noise = Uint8List(128 * 32);
+    var seed = 0x12345678;
+    for (var i = 0; i < noise.length; i++) {
+      seed = (seed * 1664525 + 1013904223) & 0x7FFFFFFF;
+      noise[i] = (seed >> 23) & 0xFF;
+    }
+    var negFp = 0;
+    if (_engine!.decodeGray(blank, 64, 32, 64).isNotEmpty) negFp++;
+    if (_engine!.decodeGray(black, 64, 32, 64).isNotEmpty) negFp++;
+    if (_engine!.decodeGray(noise, 128, 32, 128).isNotEmpty) negFp++;
+    final negOk = negFp == 0;
 
     setState(() {
       _registeredCount = count;
       _entries
         ..clear()
         ..addAll(newEntries);
+      _robustPassed = robustPassed;
+      _robustTotal = robustTotal;
+      _negFalsePositives = negFp;
       _negativeSafetyOk = negOk;
       _running = false;
       _history.insert(
@@ -316,6 +456,7 @@ class _DashboardPageState extends State<DashboardPage> {
   String _buildJsonReport() {
     return const JsonEncoder.withIndent('  ').convert({
       'version': _engine?.version ?? 'unknown',
+      'mode': _modeLabel,
       'registered_formats': _registeredCount,
       'independent_symbologies': _independentCount,
       'variants_and_conventions': _variantCount,
@@ -323,26 +464,32 @@ class _DashboardPageState extends State<DashboardPage> {
       'failed': _failed,
       'generator_unavailable': _genUnavailable,
       'reference_unavailable': _refUnavailable,
+      'robust_passed': _robustPassed,
+      'robust_total': _robustTotal,
       'negative_safety_ok': _negativeSafetyOk,
+      'negative_false_positives': _negFalsePositives,
       'results': _entries.map((e) => e.toJson()).toList(),
     });
   }
 
   String _buildMarkdownReport() {
     final buf = StringBuffer()
-      ..writeln('# Android FFI Validation Report')
+      ..writeln('# Android FFI Validation Report ($_modeLabel)')
       ..writeln('')
       ..writeln('- Registered C API formats: $_registeredCount')
       ..writeln('- Passed: $_passed | Failed: $_failed')
       ..writeln(
           '- Generator unavailable: $_genUnavailable | Reference unavailable: $_refUnavailable')
+      ..writeln(
+          '- Robustness smoke: $_robustPassed / $_robustTotal | NegFP: $_negFalsePositives')
       ..writeln('- Negative safety checks: $_negativeSafetyOk')
       ..writeln('')
-      ..writeln('| Format | ID | Generator | Expected | Actual | ms | Status |')
-      ..writeln('|---|---:|---|---|---|---:|---|');
+      ..writeln('| Format | ID | Generator | Expected | Actual | ms | Robust | Status |')
+      ..writeln('|---|---:|---|---|---|---:|---:|---|');
     for (final e in _entries) {
+      final rob = e.robustTotal > 0 ? '${e.robustPassed}/${e.robustTotal}' : '-';
       buf.writeln(
-          '| `${e.name}` | ${e.cApiId} | ${e.generator} | `${e.expected}` | `${e.actual}` | ${e.elapsedMs} | ${e.status} |');
+          '| `${e.name}` | ${e.cApiId} | ${e.generator} | `${e.expected}` | `${e.actual}` | ${e.elapsedMs} | $rob | ${e.status} |');
     }
     return buf.toString();
   }
@@ -418,10 +565,18 @@ class _DashboardPageState extends State<DashboardPage> {
               runSpacing: 6,
               children: [
                 ElevatedButton.icon(
-                  onPressed:
-                      (_engine != null && !_running) ? _runAutomatedValidation : null,
+                  onPressed: (_engine != null && !_running)
+                      ? () => _runAutomatedValidation(includeRobustness: false)
+                      : null,
                   icon: const Icon(Icons.play_arrow),
                   label: const Text('Run All Decoder Tests'),
+                ),
+                ElevatedButton.icon(
+                  onPressed: (_engine != null && !_running)
+                      ? () => _runAutomatedValidation(includeRobustness: true)
+                      : null,
+                  icon: const Icon(Icons.shield),
+                  label: const Text('Run Robustness Smoke'),
                 ),
                 Chip(label: Text('Registered: $_registeredCount')),
                 Chip(label: Text('Indep: $_independentCount | Var: $_variantCount')),
@@ -435,13 +590,19 @@ class _DashboardPageState extends State<DashboardPage> {
                   label: Text('Fail: $_failed'),
                 ),
                 Chip(label: Text('Unavail: ${_genUnavailable + _refUnavailable}')),
+                if (_robustTotal > 0)
+                  Chip(
+                    backgroundColor: Colors.blue.shade100,
+                    label: Text(
+                        'Robust: $_robustPassed/$_robustTotal (${(100.0 * _robustPassed / _robustTotal).toStringAsFixed(1)}%)'),
+                  ),
                 if (_negativeSafetyOk != null)
                   Chip(
                     backgroundColor: _negativeSafetyOk!
                         ? Colors.green.shade100
                         : Colors.red.shade100,
                     label: Text(
-                        'NegSafety: ${_negativeSafetyOk! ? "PASS" : "FAIL"}'),
+                        'NegSafety: ${_negativeSafetyOk! ? "PASS" : "FAIL"} (FP:$_negFalsePositives)'),
                   ),
               ],
             ),
@@ -508,6 +669,8 @@ class _DashboardPageState extends State<DashboardPage> {
                     subtitle: Text(
                       e.status == 'PASS' || e.status == 'FAIL'
                           ? '[${e.generator}] exp="${e.expected}" -> ${e.actual} (${e.elapsedMs}ms)'
+                              '${e.robustTotal > 0 ? " | R:${e.robustPassed}/${e.robustTotal}" : ""}'
+                              '${e.notes.isNotEmpty ? " | ${e.notes}" : ""}'
                           : '${e.status}: ${e.notes}',
                     ),
                   );

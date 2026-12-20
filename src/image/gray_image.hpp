@@ -25,6 +25,30 @@ bool convert_to_gray(const uint8_t *pixels, int32_t width, int32_t height, int32
                      barcode_pixel_format_t format, std::vector<uint8_t> &out_storage,
                      GrayImageView &out_view);
 
+GrayImageView make_rotated_90(const GrayImageView &src, std::vector<uint8_t> &out_buf);
+GrayImageView make_rotated_180(const GrayImageView &src, std::vector<uint8_t> &out_buf);
+GrayImageView make_rotated_270(const GrayImageView &src, std::vector<uint8_t> &out_buf);
+GrayImageView make_inverted(const GrayImageView &src, std::vector<uint8_t> &out_buf);
+
+/**
+ * @brief Estimates dominant small-angle bar skew in degrees (excluding 0 deg) using fast
+ *        projection-gradient variance across subsampled points.
+ */
+std::vector<float> estimate_skew_angles(const GrayImageView &src);
+
+/**
+ * @brief Bilinearly rotates an image clockwise by angle_deg, expanding canvas if needed
+ *        and filling exterior pixels with background estimate (default 255).
+ */
+GrayImageView make_rotated_angle(const GrayImageView &src, float angle_deg,
+                                 std::vector<uint8_t> &out_buf, uint8_t fill_val = 255);
+
+/**
+ * @brief If outer edges contain a continuous dark frame/border box, returns a zero-copy
+ *        inset GrayImageView excluding the frame lines.
+ */
+bool try_strip_outer_border(const GrayImageView &src, GrayImageView &out_cropped);
+
 } // namespace barcode
 
 #endif // BARCODE_INTERNAL_GRAY_IMAGE_HPP

@@ -132,67 +132,98 @@ bool PharmacodeOneTrackDecoder::decode_image(const GrayImageView &view,
 
     // Require consistent bar pattern across middle vertical band AND adjacent row coherence
     std::vector<int32_t> runs;
-    int agree_count = 0;
-    uint32_t common_val = 0;
-    int32_t common_orient = 0;
-    for (int k = 1; k <= 5; ++k) {
-        int32_t y = (view.height * (30 + k * 8)) / 100; // 38%, 46%, 54%, 62%, 70%
-        if (y >= view.height - 1) {
-            y = view.height - 2;
-        }
-        int32_t same_px = 0;
-        const uint8_t *r0 = view.row(y);
-        const uint8_t *r1 = view.row(y + 1);
-        for (int32_t x = 0; x < view.width; ++x) {
-            if ((r0[x] < 128) == (r1[x] < 128)) {
-                ++same_px;
+    auto try_horizontal = [&](ScanlineMode mode) -> bool {
+        int agree_count = 0;
+        uint32_t common_val = 0;
+        int32_t common_orient = 0;
+        for (int k = 1; k <= 5; ++k) {
+            int32_t y = (view.height * (30 + k * 8)) / 100; // 38%, 46%, 54%, 62%, 70%
+            if (y >= view.height - 1) {
+                y = view.height - 2;
             }
+            const uint8_t *r0 = view.row(y);
+            const uint8_t *r1 = view.row(y + 1);
+            uint8_t rmin = 255, rmax = 0;
+            for (int32_t x = 0; x < view.width; ++x) {
+                rmin = std::min(rmin, r0[x]);
+                rmax = std::max(rmax, r0[x]);
+            }
+            if (static_cast<int32_t>(rmax) - static_cast<int32_t>(rmin) < 14) {
+                agree_count = 0;
+                break;
+            }
+            const uint8_t thr =
+                static_cast<uint8_t>((static_cast<int32_t>(rmin) + static_cast<int32_t>(rmax)) / 2);
+            int32_t same_px = 0;
+            for (int32_t x = 0; x < view.width; ++x) {
+                if ((r0[x] < thr) == (r1[x] < thr)) {
+                    ++same_px;
+                }
+            }
+            if (same_px * 10 < view.width * 8) {
+                agree_count = 0;
+                break;
+            }
+            bool starts_with_bar = false;
+            extract_run_lengths_mode(r0, view.width, mode, false, runs, starts_with_bar);
+            uint32_t val = 0;
+            int32_t orient = 0;
+            if (!decode_pharma_runs(runs, starts_with_bar, val, orient)) {
+                agree_count = 0;
+                break;
+            }
+            if (agree_count == 0) {
+                common_val = val;
+                common_orient = orient;
+            } else if (val != common_val) {
+                agree_count = 0;
+                break;
+            }
+            ++agree_count;
         }
-        if (same_px * 10 < view.width * 8) {
-            agree_count = 0;
-            break;
+        if (agree_count == 5) {
+            out_symbol.format = BARCODE_FORMAT_PHARMACODE_ONE_TRACK;
+            out_symbol.text = std::to_string(common_val);
+            out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+            out_symbol.orientation_degrees = common_orient;
+            out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
+            out_symbol.decoder_id = "native_pharmacode_1t";
+            return true;
         }
-        bool starts_with_bar = false;
-        extract_run_lengths(r0, view.width, runs, starts_with_bar);
-        uint32_t val = 0;
-        int32_t orient = 0;
-        if (!decode_pharma_runs(runs, starts_with_bar, val, orient)) {
-            agree_count = 0;
-            break;
-        }
-        if (agree_count == 0) {
-            common_val = val;
-            common_orient = orient;
-        } else if (val != common_val) {
-            agree_count = 0;
-            break;
-        }
-        ++agree_count;
-    }
+        return false;
+    };
 
-    if (agree_count == 5) {
-        out_symbol.format = BARCODE_FORMAT_PHARMACODE_ONE_TRACK;
-        out_symbol.text = std::to_string(common_val);
-        out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
-        out_symbol.orientation_degrees = common_orient;
-        out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
-        out_symbol.decoder_id = "native_pharmacode_1t";
+    if (try_horizontal(ScanlineMode::GlobalMidpoint) ||
+        try_horizontal(ScanlineMode::LocalAdaptive)) {
         return true;
     }
 
     // Check 90 / 270 deg vertical column consistency + adjacent column coherence
-    agree_count = 0;
+    int agree_count = 0;
+    uint32_t common_val = 0;
+    int32_t common_orient = 0;
     std::vector<uint8_t> col(static_cast<size_t>(view.height));
     for (int k = 1; k <= 5; ++k) {
         int32_t x = (view.width * (30 + k * 8)) / 100;
         if (x >= view.width - 1) {
             x = view.width - 2;
         }
+        uint8_t cmin = 255, cmax = 0;
+        for (int32_t y = 0; y < view.height; ++y) {
+            const uint8_t v = view.row(y)[x];
+            cmin = std::min(cmin, v);
+            cmax = std::max(cmax, v);
+            col[static_cast<size_t>(y)] = v;
+        }
+        if (static_cast<int32_t>(cmax) - static_cast<int32_t>(cmin) < 14) {
+            return false;
+        }
+        const uint8_t thr =
+            static_cast<uint8_t>((static_cast<int32_t>(cmin) + static_cast<int32_t>(cmax)) / 2);
         int32_t same_px = 0;
         for (int32_t y = 0; y < view.height; ++y) {
             const uint8_t *row = view.row(y);
-            col[static_cast<size_t>(y)] = row[x];
-            if ((row[x] < 128) == (row[x + 1] < 128)) {
+            if ((row[x] < thr) == (row[x + 1] < thr)) {
                 ++same_px;
             }
         }
@@ -200,7 +231,8 @@ bool PharmacodeOneTrackDecoder::decode_image(const GrayImageView &view,
             return false;
         }
         bool starts_with_bar = false;
-        extract_run_lengths(col.data(), view.height, runs, starts_with_bar);
+        extract_run_lengths_mode(col.data(), view.height, ScanlineMode::LocalAdaptive, false, runs,
+                                 starts_with_bar);
         uint32_t val = 0;
         int32_t orient = 0;
         if (!decode_pharma_runs(runs, starts_with_bar, val, orient)) {

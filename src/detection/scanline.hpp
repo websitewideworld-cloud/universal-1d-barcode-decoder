@@ -6,17 +6,27 @@
 
 namespace barcode {
 
+enum class ScanlineMode {
+    GlobalMidpoint = 0,
+    LocalAdaptive = 1,
+    LocalAdaptiveMedian3 = 2,
+    Subpixel4xSharpen = 3,
+};
+
 /**
- * @brief Binarizes a grayscale scanline using local/global adaptive thresholding
+ * @brief Binarizes a grayscale scanline using global midpoint thresholding
  *        and extracts alternating run-length widths (starting with white/quiet-zone or bar).
- *
- * @param row Pointer to grayscale row pixels.
- * @param width Number of pixels in the row.
- * @param out_runs Alternating run lengths in pixels.
- * @param out_starts_with_bar True if out_runs[0] is a dark bar, false if light space.
  */
 void extract_run_lengths(const uint8_t *row, int32_t width, std::vector<int32_t> &out_runs,
                          bool &out_starts_with_bar);
+
+/**
+ * @brief Binarizes a grayscale scanline using configurable preprocessing (local adaptive
+ *        thresholding, 3-tap median impulse filtering, 4x subpixel edge sharpening,
+ *        and inverted reflectance).
+ */
+void extract_run_lengths_mode(const uint8_t *row, int32_t width, ScanlineMode mode, bool invert,
+                              std::vector<int32_t> &out_runs, bool &out_starts_with_bar);
 
 } // namespace barcode
 

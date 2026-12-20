@@ -45,6 +45,9 @@ jobs:
           python -m pip install --quiet zxing-cpp numpy reportlab pillow
           python tools/barcode_validation/run_validation.py --all
 
+      - name: Run Robustness Smoke Suite
+        run: python tools/barcode_validation/robustness.py --suite smoke --json-out build/robustness_smoke.json
+
       - name: Upload test logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

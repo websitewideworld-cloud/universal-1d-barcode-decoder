@@ -194,68 +194,71 @@ bool CodablockFDecoder::decode_image(const GrayImageView &view, DecodedSymbol &o
     std::vector<int> codes;
 
     const int32_t step = std::max<int32_t>(1, view.height / 128);
-    for (int32_t y = 0; y < view.height; y += step) {
-        bool starts_with_bar = false;
-        extract_run_lengths(view.row(y), view.width, runs, starts_with_bar);
-        if (runs.size() < 48) {
-            continue;
-        }
-
-        if (decode_code128_raw_codes_dir(runs, starts_with_bar, codes)) {
-            CbfRow row;
-            if (try_parse_cbf_row(codes, y, 0, row)) {
-                auto &row_map = stacks[StackKey(0, row.columns)];
-                row_map.try_emplace(row.row_index, std::move(row));
+    for (ScanlineMode mode : {ScanlineMode::GlobalMidpoint, ScanlineMode::LocalAdaptive}) {
+        stacks.clear();
+        for (int32_t y = 0; y < view.height; y += step) {
+            bool starts_with_bar = false;
+            extract_run_lengths_mode(view.row(y), view.width, mode, false, runs, starts_with_bar);
+            if (runs.size() < 48) {
+                continue;
             }
-        } else {
-            rev_runs.assign(runs.rbegin(), runs.rend());
-            bool rev_bar = (runs.size() % 2 == 0) ? !starts_with_bar : starts_with_bar;
-            if (decode_code128_raw_codes_dir(rev_runs, rev_bar, codes)) {
+
+            if (decode_code128_raw_codes_dir(runs, starts_with_bar, codes)) {
                 CbfRow row;
-                if (try_parse_cbf_row(codes, y, 180, row)) {
-                    auto &row_map = stacks[StackKey(180, row.columns)];
+                if (try_parse_cbf_row(codes, y, 0, row)) {
+                    auto &row_map = stacks[StackKey(0, row.columns)];
                     row_map.try_emplace(row.row_index, std::move(row));
+                }
+            } else {
+                rev_runs.assign(runs.rbegin(), runs.rend());
+                bool rev_bar = (runs.size() % 2 == 0) ? !starts_with_bar : starts_with_bar;
+                if (decode_code128_raw_codes_dir(rev_runs, rev_bar, codes)) {
+                    CbfRow row;
+                    if (try_parse_cbf_row(codes, y, 180, row)) {
+                        auto &row_map = stacks[StackKey(180, row.columns)];
+                        row_map.try_emplace(row.row_index, std::move(row));
+                    }
                 }
             }
         }
-    }
 
-    for (const auto &entry : stacks) {
-        const auto &row_map = entry.second;
-        auto it0 = row_map.find(0);
-        if (it0 == row_map.end()) {
-            continue;
-        }
-        const int expected_rows = it0->second.declared_rows;
-        if (expected_rows < 2 || expected_rows > 44 ||
-            row_map.size() != static_cast<size_t>(expected_rows)) {
-            continue;
-        }
-
-        std::vector<const CbfRow *> ordered;
-        ordered.reserve(static_cast<size_t>(expected_rows));
-        bool complete = true;
-        for (int r = 0; r < expected_rows; ++r) {
-            auto it = row_map.find(r);
-            if (it == row_map.end()) {
-                complete = false;
-                break;
+        for (const auto &entry : stacks) {
+            const auto &row_map = entry.second;
+            auto it0 = row_map.find(0);
+            if (it0 == row_map.end()) {
+                continue;
             }
-            ordered.push_back(&it->second);
-        }
-        if (!complete) {
-            continue;
-        }
+            const int expected_rows = it0->second.declared_rows;
+            if (expected_rows < 2 || expected_rows > 44 ||
+                row_map.size() != static_cast<size_t>(expected_rows)) {
+                continue;
+            }
 
-        std::string text;
-        if (reconstruct_and_verify(ordered, text)) {
-            out_symbol.format = BARCODE_FORMAT_CODABLOCK_F;
-            out_symbol.text = std::move(text);
-            out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
-            out_symbol.orientation_degrees = std::get<0>(entry.first);
-            out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
-            out_symbol.decoder_id = "native_codablock_f";
-            return true;
+            std::vector<const CbfRow *> ordered;
+            ordered.reserve(static_cast<size_t>(expected_rows));
+            bool complete = true;
+            for (int r = 0; r < expected_rows; ++r) {
+                auto it = row_map.find(r);
+                if (it == row_map.end()) {
+                    complete = false;
+                    break;
+                }
+                ordered.push_back(&it->second);
+            }
+            if (!complete) {
+                continue;
+            }
+
+            std::string text;
+            if (reconstruct_and_verify(ordered, text)) {
+                out_symbol.format = BARCODE_FORMAT_CODABLOCK_F;
+                out_symbol.text = std::move(text);
+                out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+                out_symbol.orientation_degrees = std::get<0>(entry.first);
+                out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
+                out_symbol.decoder_id = "native_codablock_f";
+                return true;
+            }
         }
     }
 

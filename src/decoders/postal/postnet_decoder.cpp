@@ -42,15 +42,24 @@ bool PostnetDecoder::decode_image(const GrayImageView &view, DecodedSymbol &out_
         if (!view.is_valid() || view.height < 6 || view.width < 10) {
             return false;
         }
+        const std::vector<uint8_t> thr_x =
+            compute_adaptive_column_thresholds(view, view.height / 2, view.height);
+        if (thr_x.empty()) {
+            return false;
+        }
         int32_t min_y = view.height;
         int32_t max_y = -1;
         for (int32_t y = 0; y < view.height; ++y) {
             const uint8_t *row = view.row(y);
+            int32_t dark_cnt = 0;
             for (int32_t x = 0; x < view.width; ++x) {
-                if (row[x] < 128) {
-                    min_y = std::min(min_y, y);
-                    max_y = std::max(max_y, y);
+                if (row[x] < thr_x[static_cast<size_t>(x)]) {
+                    ++dark_cnt;
                 }
+            }
+            if (dark_cnt >= 3 && dark_cnt * 4 < view.width * 3) {
+                min_y = std::min(min_y, y);
+                max_y = std::max(max_y, y);
             }
         }
         if (max_y <= min_y + 2) {
@@ -62,16 +71,18 @@ bool PostnetDecoder::decode_image(const GrayImageView &view, DecodedSymbol &out_
         bars.clear();
         int32_t x = 0;
         while (x < view.width) {
-            if (bot_row[x] >= 128) {
+            if (bot_row[x] >= thr_x[static_cast<size_t>(x)]) {
                 ++x;
                 continue;
             }
             int32_t bar_start = x;
-            while (x < view.width && bot_row[x] < 128) {
+            while (x < view.width && bot_row[x] < thr_x[static_cast<size_t>(x)]) {
                 ++x;
             }
             int32_t cx = (bar_start + x - 1) / 2;
-            bars.push_back((view.row(top_y)[cx] < 128) ? BarState::Full : BarState::Descender);
+            bars.push_back((view.row(top_y)[cx] < thr_x[static_cast<size_t>(cx)])
+                               ? BarState::Full
+                               : BarState::Descender);
         }
     }
     if (bars.size() != 32 && bars.size() != 52 && bars.size() != 62) {

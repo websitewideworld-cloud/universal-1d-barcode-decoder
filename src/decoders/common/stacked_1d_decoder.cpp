@@ -264,56 +264,61 @@ bool decode_code16k_image(const GrayImageView &view, DecodedSymbol &out_symbol) 
     std::vector<int32_t> rev_runs;
     const int32_t step = std::max<int32_t>(1, view.height / 128);
 
-    for (int32_t y = 0; y < view.height; y += step) {
-        bool starts_with_bar = false;
-        extract_run_lengths(view.row(y), view.width, runs, starts_with_bar);
-        if (runs.size() < 39) {
-            continue;
-        }
-        C16KRow row{};
-        if (try_decode_c16k_row(runs, starts_with_bar, false, row)) {
-            rows_fwd.try_emplace(row.row_index, row);
-        } else {
-            rev_runs.assign(runs.rbegin(), runs.rend());
-            bool rev_bar = (runs.size() % 2 == 0) ? !starts_with_bar : starts_with_bar;
-            if (try_decode_c16k_row(rev_runs, rev_bar, true, row)) {
-                rows_rev.try_emplace(row.row_index, row);
+    for (ScanlineMode mode : {ScanlineMode::GlobalMidpoint, ScanlineMode::LocalAdaptive}) {
+        rows_fwd.clear();
+        rows_rev.clear();
+        for (int32_t y = 0; y < view.height; y += step) {
+            bool starts_with_bar = false;
+            extract_run_lengths_mode(view.row(y), view.width, mode, false, runs, starts_with_bar);
+            if (runs.size() < 39) {
+                continue;
+            }
+            C16KRow row{};
+            if (try_decode_c16k_row(runs, starts_with_bar, false, row)) {
+                rows_fwd.try_emplace(row.row_index, row);
+            } else {
+                rev_runs.assign(runs.rbegin(), runs.rend());
+                bool rev_bar = (runs.size() % 2 == 0) ? !starts_with_bar : starts_with_bar;
+                if (try_decode_c16k_row(rev_runs, rev_bar, true, row)) {
+                    rows_rev.try_emplace(row.row_index, row);
+                }
             }
         }
-    }
 
-    for (const auto &attempt : std::array<std::pair<const std::map<int, C16KRow> *, int32_t>, 2>{
-             {{&rows_fwd, 0}, {&rows_rev, 180}}}) {
-        const auto &rmap = *attempt.first;
-        const int total_rows = static_cast<int>(rmap.size());
-        if (total_rows < 2 || total_rows > 16) {
-            continue;
-        }
-        std::vector<int> values;
-        values.reserve(static_cast<size_t>(total_rows) * 5);
-        bool complete = true;
-        for (int r = 0; r < total_rows; ++r) {
-            auto it = rmap.find(r);
-            if (it == rmap.end()) {
-                complete = false;
-                break;
+        for (const auto &attempt :
+             std::array<std::pair<const std::map<int, C16KRow> *, int32_t>, 2>{
+                 {{&rows_fwd, 0}, {&rows_rev, 180}}}) {
+            const auto &rmap = *attempt.first;
+            const int total_rows = static_cast<int>(rmap.size());
+            if (total_rows < 2 || total_rows > 16) {
+                continue;
             }
-            for (int v : it->second.values) {
-                values.push_back(v);
+            std::vector<int> values;
+            values.reserve(static_cast<size_t>(total_rows) * 5);
+            bool complete = true;
+            for (int r = 0; r < total_rows; ++r) {
+                auto it = rmap.find(r);
+                if (it == rmap.end()) {
+                    complete = false;
+                    break;
+                }
+                for (int v : it->second.values) {
+                    values.push_back(v);
+                }
             }
-        }
-        if (!complete) {
-            continue;
-        }
-        std::string text;
-        if (decode_c16k_codewords(values, text)) {
-            out_symbol.format = BARCODE_FORMAT_CODE_16K;
-            out_symbol.text = std::move(text);
-            out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
-            out_symbol.orientation_degrees = attempt.second;
-            out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
-            out_symbol.decoder_id = "native_code16k";
-            return true;
+            if (!complete) {
+                continue;
+            }
+            std::string text;
+            if (decode_c16k_codewords(values, text)) {
+                out_symbol.format = BARCODE_FORMAT_CODE_16K;
+                out_symbol.text = std::move(text);
+                out_symbol.payload.assign(out_symbol.text.begin(), out_symbol.text.end());
+                out_symbol.orientation_degrees = attempt.second;
+                out_symbol.bounding_box = barcode_rect_t{0, 0, view.width, view.height};
+                out_symbol.decoder_id = "native_code16k";
+                return true;
+            }
         }
     }
     return false;
@@ -704,7 +709,8 @@ bool decode_code49_image(const GrayImageView &view, DecodedSymbol &out_symbol) {
     const int32_t step = std::max<int32_t>(1, view.height / 128);
     for (int32_t y = 0; y < view.height; y += step) {
         bool starts_with_bar = false;
-        extract_run_lengths(view.row(y), view.width, runs, starts_with_bar);
+        extract_run_lengths_mode(view.row(y), view.width, ScanlineMode::LocalAdaptive, false, runs,
+                                 starts_with_bar);
         if (runs.size() < 35) {
             continue;
         }
