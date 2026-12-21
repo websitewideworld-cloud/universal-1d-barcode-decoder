@@ -46,11 +46,17 @@ bool convert_to_gray(const uint8_t *pixels, int32_t width, int32_t height, int32
         return false;
     }
 
-    if (row_stride < width * bpp) {
+    if (static_cast<int64_t>(row_stride) < static_cast<int64_t>(width) * static_cast<int64_t>(bpp)) {
         return false;
     }
 
-    out_storage.resize(static_cast<size_t>(width) * static_cast<size_t>(height));
+    const size_t total_pixels = static_cast<size_t>(width) * static_cast<size_t>(height);
+    constexpr size_t kMaxPixels = 64u * 1024u * 1024u;
+    if (total_pixels == 0 || total_pixels > kMaxPixels) {
+        return false;
+    }
+
+    out_storage.resize(total_pixels);
     for (int32_t y = 0; y < height; ++y) {
         const uint8_t *src_row = pixels + static_cast<size_t>(y) * static_cast<size_t>(row_stride);
         uint8_t *dst_row = out_storage.data() + static_cast<size_t>(y) * static_cast<size_t>(width);

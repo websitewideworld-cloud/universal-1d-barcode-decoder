@@ -1,5 +1,5 @@
 name: universal_1d_barcode_test_app
-description: Standalone Flutter test application consuming Universal 1D Barcode Decoder via Dart FFI.
+description: Real-time 1D barcode scanner consuming Universal 1D Barcode Decoder via Dart FFI.
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -10,6 +10,9 @@ dependencies:
   flutter:
     sdk: flutter
   ffi: ^2.1.0
+  camera: ^0.11.0+2
+  image_picker: ^1.1.2
+  image: ^4.2.0
 
 dev_dependencies:
   flutter_test:
@@ -18,5 +21,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/validation_fixtures.json

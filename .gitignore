@@ -56,6 +56,12 @@ coverage_html/
 *.gcno
 *.profraw
 *.profdata
+/tools/barcode_validation/results/
+/tests/test_vectors/generated/
+/tests/camera_corpus/images/
+/fuzz_corpus/
+crash-*
+leak-*
 
 # IDE and OS
 .vscode/
@@ -75,5 +81,7 @@ Thumbs.db
 # Generator tool caches
 node_modules/
 package-lock.json
+/tools/barcode_generator/dart_gen/pubspec.lock
 .dart_tool/
 __pycache__/
+*.pyc

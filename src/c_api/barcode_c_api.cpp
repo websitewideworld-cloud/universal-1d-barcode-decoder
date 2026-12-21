@@ -517,9 +517,21 @@ barcode_status_t barcode_engine_decode_gray(barcode_engine_t *engine, const uint
         row_stride < width) {
         return BARCODE_STATUS_INVALID_ARGUMENT;
     }
+    const uint64_t total_pixels = static_cast<uint64_t>(width) * static_cast<uint64_t>(height);
+    constexpr uint64_t kMaxPixels = 64ull * 1024ull * 1024ull;
+    if (total_pixels > kMaxPixels) {
+        return BARCODE_STATUS_INVALID_ARGUMENT;
+    }
+    *out_results = nullptr;
 
-    barcode::GrayImageView view{gray_pixels, width, height, row_stride};
-    return decode_gray_view(engine, view, out_results);
+    try {
+        barcode::GrayImageView view{gray_pixels, width, height, row_stride};
+        return decode_gray_view(engine, view, out_results);
+    } catch (const std::bad_alloc &) {
+        return BARCODE_STATUS_OUT_OF_MEMORY;
+    } catch (...) {
+        return BARCODE_STATUS_INTERNAL_ERROR;
+    }
 }
 
 barcode_status_t barcode_engine_decode_image(barcode_engine_t *engine, const uint8_t *pixels,
@@ -529,15 +541,22 @@ barcode_status_t barcode_engine_decode_image(barcode_engine_t *engine, const uin
     if (!engine || !pixels || !out_results || width <= 0 || height <= 0 || row_stride <= 0) {
         return BARCODE_STATUS_INVALID_ARGUMENT;
     }
+    *out_results = nullptr;
 
-    std::vector<uint8_t> gray_storage;
-    barcode::GrayImageView view;
-    if (!barcode::convert_to_gray(pixels, width, height, row_stride, pixel_format, gray_storage,
-                                  view)) {
-        return BARCODE_STATUS_INVALID_ARGUMENT;
+    try {
+        std::vector<uint8_t> gray_storage;
+        barcode::GrayImageView view;
+        if (!barcode::convert_to_gray(pixels, width, height, row_stride, pixel_format, gray_storage,
+                                      view)) {
+            return BARCODE_STATUS_INVALID_ARGUMENT;
+        }
+
+        return decode_gray_view(engine, view, out_results);
+    } catch (const std::bad_alloc &) {
+        return BARCODE_STATUS_OUT_OF_MEMORY;
+    } catch (...) {
+        return BARCODE_STATUS_INTERNAL_ERROR;
     }
-
-    return decode_gray_view(engine, view, out_results);
 }
 
 size_t barcode_engine_get_result_count(const barcode_result_list_t *results) {

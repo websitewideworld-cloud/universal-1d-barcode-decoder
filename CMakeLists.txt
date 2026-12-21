@@ -185,4 +185,47 @@ if(BARCODE_BUILD_TESTS)
     add_executable(test_batch13_regressions tests/unit/test_batch13_regressions.c)
     target_link_libraries(test_batch13_regressions PRIVATE Universal1D::BarcodeDecoder)
     add_test(NAME test_batch13_regressions COMMAND test_batch13_regressions)
+
+    find_package(Threads REQUIRED)
+    add_executable(test_security_threads tests/unit/test_security_threads.cpp)
+    target_link_libraries(test_security_threads PRIVATE Universal1D::BarcodeDecoder Threads::Threads)
+    add_test(NAME test_security_threads COMMAND test_security_threads)
 endif()
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+install(TARGETS universal_1d_barcode_decoder
+    EXPORT Universal1DBarcodeDecoderTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+
+install(DIRECTORY include/barcode
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+
+install(EXPORT Universal1DBarcodeDecoderTargets
+    FILE Universal1DBarcodeDecoderTargets.cmake
+    NAMESPACE Universal1D::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Universal1DBarcodeDecoder
+)
+
+configure_package_config_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Universal1DBarcodeDecoderConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/Universal1DBarcodeDecoderConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Universal1DBarcodeDecoder
+)
+
+write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/Universal1DBarcodeDecoderConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/Universal1DBarcodeDecoderConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/Universal1DBarcodeDecoderConfigVersion.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Universal1DBarcodeDecoder
+)
