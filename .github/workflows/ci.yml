@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure CMake
-        run: cmake -B build -DBARCODE_BUILD_EXAMPLES=ON -DBARCODE_BUILD_TESTS=ON -DBARCODE_BUILD_SHARED=ON -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DBARCODE_BUILD_EXAMPLES=ON -DBARCODE_BUILD_TESTS=ON -DBARCODE_BUILD_SHARED=ON -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON
 
       - name: Build
         run: cmake --build build --config Release
@@ -52,9 +52,9 @@ jobs:
         shell: bash
         run: |
           cmake --install build --config Release --prefix "$PWD/install_prefix"
-          cmake -B build_c examples/c_consumer -DCMAKE_PREFIX_PATH="$PWD/install_prefix"
+          cmake -B build_c examples/c_consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/install_prefix"
           cmake --build build_c --config Release
-          cmake -B build_cpp examples/cpp_consumer -DCMAKE_PREFIX_PATH="$PWD/install_prefix"
+          cmake -B build_cpp examples/cpp_consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/install_prefix"
           cmake --build build_cpp --config Release
           if [ "$RUNNER_OS" = "Windows" ]; then
             cp install_prefix/bin/*.dll build_c/Release/
