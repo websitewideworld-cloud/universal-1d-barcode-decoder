@@ -46,7 +46,8 @@ bool convert_to_gray(const uint8_t *pixels, int32_t width, int32_t height, int32
         return false;
     }
 
-    if (static_cast<int64_t>(row_stride) < static_cast<int64_t>(width) * static_cast<int64_t>(bpp)) {
+    if (static_cast<int64_t>(row_stride) <
+        static_cast<int64_t>(width) * static_cast<int64_t>(bpp)) {
         return false;
     }
 

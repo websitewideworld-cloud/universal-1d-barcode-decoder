@@ -109,9 +109,8 @@ void test_pixel_formats_with_stride(barcode_engine_t *engine) {
     const std::vector<uint8_t> gray = render_codabar_gray(w, h, 20);
 
     const barcode_pixel_format_t formats[] = {
-        BARCODE_PIXEL_FORMAT_GRAY8,    BARCODE_PIXEL_FORMAT_RGB888, BARCODE_PIXEL_FORMAT_RGBA8888,
-        BARCODE_PIXEL_FORMAT_BGR888,   BARCODE_PIXEL_FORMAT_BGRA8888,
-    };
+        BARCODE_PIXEL_FORMAT_GRAY8, BARCODE_PIXEL_FORMAT_RGB888, BARCODE_PIXEL_FORMAT_RGBA8888,
+        BARCODE_PIXEL_FORMAT_BGR888, BARCODE_PIXEL_FORMAT_BGRA8888};
     const int32_t bpps[] = {1, 3, 4, 3, 4};
 
     for (size_t fi = 0; fi < 5; ++fi) {
@@ -120,8 +119,8 @@ void test_pixel_formats_with_stride(barcode_engine_t *engine) {
         std::vector<uint8_t> buf(static_cast<size_t>(stride) * static_cast<size_t>(h), 123);
         for (int32_t y = 0; y < h; ++y) {
             for (int32_t x = 0; x < w; ++x) {
-                uint8_t g = gray[static_cast<size_t>(y) * static_cast<size_t>(w) +
-                                 static_cast<size_t>(x)];
+                uint8_t g =
+                    gray[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)];
                 uint8_t *px = buf.data() + static_cast<size_t>(y) * static_cast<size_t>(stride) +
                               static_cast<size_t>(x) * static_cast<size_t>(bpp);
                 for (int32_t c = 0; c < bpp; ++c) {

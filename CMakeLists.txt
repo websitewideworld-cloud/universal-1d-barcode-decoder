@@ -78,6 +78,7 @@ add_library(universal_1d_barcode_decoder ${BARCODE_LIB_TYPE}
     src/decoders/other/posicode_decoder.cpp
 )
 add_library(Universal1D::BarcodeDecoder ALIAS universal_1d_barcode_decoder)
+set_target_properties(universal_1d_barcode_decoder PROPERTIES EXPORT_NAME BarcodeDecoder)
 
 target_include_directories(universal_1d_barcode_decoder
     PUBLIC
