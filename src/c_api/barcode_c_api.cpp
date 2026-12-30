@@ -106,8 +106,7 @@ static bool parse_decode_options(const barcode_decode_options_t *options, Decode
     if (options->struct_size >= offsetof(barcode_decode_options_t, flags) + sizeof(uint32_t)) {
         out.flags = options->flags;
     }
-    if (options->struct_size >=
-        offsetof(barcode_decode_options_t, max_results) + sizeof(int32_t)) {
+    if (options->struct_size >= offsetof(barcode_decode_options_t, max_results) + sizeof(int32_t)) {
         if (options->max_results < 0) {
             return false;
         }
