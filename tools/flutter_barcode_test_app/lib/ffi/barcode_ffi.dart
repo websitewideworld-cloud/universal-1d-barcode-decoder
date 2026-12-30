@@ -173,17 +173,25 @@ class BarcodeEngineFfi {
   }
 
   static BarcodeEngineFfi open() {
-    final String libName;
-    if (Platform.isAndroid || Platform.isLinux) {
-      libName = 'libuniversal_1d_barcode_decoder.so';
+    final DynamicLibrary lib;
+    if (Platform.isIOS) {
+      DynamicLibrary resolved;
+      try {
+        resolved = DynamicLibrary.open('libuniversal_1d_barcode_decoder.dylib');
+      } on ArgumentError {
+        resolved = DynamicLibrary.process();
+      }
+      lib = resolved;
+    } else if (Platform.isAndroid || Platform.isLinux) {
+      lib = DynamicLibrary.open('libuniversal_1d_barcode_decoder.so');
     } else if (Platform.isWindows) {
-      libName = 'universal_1d_barcode_decoder.dll';
-    } else if (Platform.isMacOS || Platform.isIOS) {
-      libName = 'libuniversal_1d_barcode_decoder.dylib';
+      lib = DynamicLibrary.open('universal_1d_barcode_decoder.dll');
+    } else if (Platform.isMacOS) {
+      lib = DynamicLibrary.open('libuniversal_1d_barcode_decoder.dylib');
     } else {
       throw UnsupportedError('Unsupported platform');
     }
-    return BarcodeEngineFfi._(DynamicLibrary.open(libName));
+    return BarcodeEngineFfi._(lib);
   }
 
   final DynamicLibrary _lib;

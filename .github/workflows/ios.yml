@@ -1,0 +1,138 @@
+name: Universal 1D iOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos-and-ios:
+    name: macOS Tests + iOS Build (arm64 & Simulator)
+    runs-on: macos-15-intel
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure and build macOS native tests (Release)
+        run: |
+          cmake -B build-macos \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBARCODE_BUILD_SHARED=ON \
+            -DBARCODE_BUILD_TESTS=ON \
+            -DBARCODE_BUILD_EXAMPLES=ON
+          cmake --build build-macos
+
+      - name: Run CTest on macOS
+        run: ctest --test-dir build-macos --output-on-failure
+
+      - name: Build iOS device static library (arm64)
+        run: |
+          cmake -B build-ios-device \
+            -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+            -DBARCODE_BUILD_SHARED=OFF \
+            -DBARCODE_BUILD_TESTS=OFF \
+            -DBARCODE_BUILD_EXAMPLES=OFF
+          cmake --build build-ios-device --config Release -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+
+      - name: Build iOS Simulator static library (arm64 + x86_64)
+        run: |
+          cmake -B build-ios-sim \
+            -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_SYSROOT=iphonesimulator \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+            -DBARCODE_BUILD_SHARED=OFF \
+            -DBARCODE_BUILD_TESTS=OFF \
+            -DBARCODE_BUILD_EXAMPLES=OFF
+          cmake --build build-ios-sim --config Release -- -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO
+
+      - name: Verify exported C API symbols in iOS archives
+        run: |
+          nm -gU build-ios-device/Release-iphoneos/libuniversal_1d_barcode_decoder.a | grep -E "barcode_engine_(get_version|create|destroy|decode_gray|decode_image|get_result_count|get_result|free_results|get_supported_formats)"
+          nm -gU build-ios-sim/Release-iphonesimulator/libuniversal_1d_barcode_decoder.a | grep -E "barcode_engine_(get_version|create|destroy|decode_gray|decode_image|get_result_count|get_result|free_results|get_supported_formats)"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate iOS scaffold, link Universal 1D into Runner, and run widget tests
+        working-directory: tools/flutter_barcode_test_app
+        run: |
+          flutter create --platforms=ios --org com.universal1d .
+          mkdir -p ios/Universal1DNative
+          cp "${{ github.workspace }}/build-ios-sim/Release-iphonesimulator/libuniversal_1d_barcode_decoder.a" ios/Universal1DNative/
+          cat << 'EOF' > ios/Universal1DNative/Universal1DNative.podspec
+          Pod::Spec.new do |s|
+            s.name             = 'Universal1DNative'
+            s.version          = '0.0.0'
+            s.summary          = 'Native Universal 1D Barcode Decoder C++ library'
+            s.homepage         = 'https://github.com/websitewideworld-cloud/universal-1d-barcode-decoder'
+            s.license          = { :type => 'MIT' }
+            s.author           = { 'Universal 1D' => 'noreply@example.com' }
+            s.source           = { :path => '.' }
+            s.platform         = :ios, '15.0'
+            s.vendored_libraries = 'libuniversal_1d_barcode_decoder.a'
+            s.libraries        = 'c++'
+            s.user_target_xcconfig = {
+              'OTHER_LDFLAGS' => '$(inherited) -force_load "${PODS_ROOT}/../Universal1DNative/libuniversal_1d_barcode_decoder.a"'
+            }
+          end
+          EOF
+          cat << 'EOF' > ios/Podfile
+          platform :ios, '15.0'
+          ENV['COCOAPODS_DISABLE_STATS'] = 'true'
+          def flutter_root
+            generated_xcode_build_settings_path = File.expand_path(File.join('..', 'Flutter', 'Generated.xcconfig'), __FILE__)
+            File.foreach(generated_xcode_build_settings_path) do |line|
+              matches = line.match(/FLUTTER_ROOT\=(.*)/)
+              return matches[1].strip if matches
+            end
+            raise "FLUTTER_ROOT not found"
+          end
+          require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+          flutter_ios_podfile_setup
+          target 'Runner' do
+            use_frameworks!
+            pod 'Universal1DNative', :path => 'Universal1DNative'
+            flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+          end
+          post_install do |installer|
+            installer.pods_project.targets.each do |target|
+              flutter_additional_ios_build_settings(target)
+              target.build_configurations.each do |config|
+                config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+              end
+            end
+          end
+          EOF
+          flutter pub get
+          (cd ios && pod install --repo-update)
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
+      - name: Boot iPhone Simulator and run Flutter integration_test via in-process FFI
+        working-directory: tools/flutter_barcode_test_app
+        run: |
+          SIM_INFO=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          for rt, devs in sorted(data.items(), reverse=True):
+              if 'iOS' not in rt: continue
+              for d in devs:
+                  if 'iPhone' in d['name'] and d.get('isAvailable'):
+                      print(d['udid'], '|', d['name'], '|', rt)
+                      sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "Selected Simulator: $SIM_INFO"
+          SIM_UDID=$(echo "$SIM_INFO" | awk -F' \\| ' '{print $1}')
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          flutter test integration_test/u1d_sim_test.dart -d "$SIM_UDID" --no-pub
