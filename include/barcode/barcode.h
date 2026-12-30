@@ -11,14 +11,27 @@ extern "C" {
 barcode_engine_t *barcode_engine_create(void);
 void barcode_engine_destroy(barcode_engine_t *engine);
 
+void barcode_decode_options_init(barcode_decode_options_t *options);
+
 barcode_status_t barcode_engine_decode_gray(barcode_engine_t *engine, const uint8_t *gray_pixels,
                                             int32_t width, int32_t height, int32_t row_stride,
                                             barcode_result_list_t **out_results);
+
+barcode_status_t barcode_engine_decode_gray_ex(barcode_engine_t *engine, const uint8_t *gray_pixels,
+                                               int32_t width, int32_t height, int32_t row_stride,
+                                               const barcode_decode_options_t *options,
+                                               barcode_result_list_t **out_results);
 
 barcode_status_t barcode_engine_decode_image(barcode_engine_t *engine, const uint8_t *pixels,
                                              int32_t width, int32_t height, int32_t row_stride,
                                              barcode_pixel_format_t pixel_format,
                                              barcode_result_list_t **out_results);
+
+barcode_status_t barcode_engine_decode_image_ex(barcode_engine_t *engine, const uint8_t *pixels,
+                                                int32_t width, int32_t height, int32_t row_stride,
+                                                barcode_pixel_format_t pixel_format,
+                                                const barcode_decode_options_t *options,
+                                                barcode_result_list_t **out_results);
 
 size_t barcode_engine_get_result_count(const barcode_result_list_t *results);
 

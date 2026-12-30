@@ -85,3 +85,6 @@ package-lock.json
 .dart_tool/
 __pycache__/
 *.pyc
+
+# Graphify generated knowledge graphs
+graphify-out/

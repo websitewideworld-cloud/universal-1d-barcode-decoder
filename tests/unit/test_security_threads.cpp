@@ -228,12 +228,114 @@ void test_concurrent_decode() {
 
 } // namespace
 
+void test_options_and_optimizations(barcode_engine_t *engine) {
+    const int32_t w = 190;
+    const int32_t h = 40;
+    const std::vector<uint8_t> gray = render_codabar_gray(w, h, 20);
+    barcode_result_list_t *res = nullptr;
+
+    // 1. Uniform & low-contrast (range <= 10) fast NOT_FOUND rejection
+    std::vector<uint8_t> flat(static_cast<size_t>(320) * static_cast<size_t>(240), 128);
+    assert(barcode_engine_decode_gray(engine, flat.data(), 320, 240, 320, &res) ==
+           BARCODE_STATUS_NOT_FOUND);
+    assert(barcode_engine_get_result_count(res) == 0);
+    barcode_engine_free_results(res);
+
+    for (size_t i = 0; i < flat.size(); ++i) {
+        flat[i] = static_cast<uint8_t>(120u + (i % 11u)); // exact range = 10
+    }
+    res = nullptr;
+    assert(barcode_engine_decode_gray(engine, flat.data(), 320, 240, 320, &res) ==
+           BARCODE_STATUS_NOT_FOUND);
+    barcode_engine_free_results(res);
+
+    // 2. Options validation (struct_size too small, negative max_results)
+    barcode_decode_options_t bad_opts{};
+    bad_opts.struct_size = 1;
+    assert(barcode_engine_decode_gray_ex(engine, gray.data(), w, h, w, &bad_opts, &res) ==
+           BARCODE_STATUS_INVALID_ARGUMENT);
+
+    barcode_decode_options_t opts{};
+    barcode_decode_options_init(&opts);
+    assert(opts.struct_size == sizeof(barcode_decode_options_t));
+    opts.max_results = -1;
+    assert(barcode_engine_decode_gray_ex(engine, gray.data(), w, h, w, &opts, &res) ==
+           BARCODE_STATUS_INVALID_ARGUMENT);
+
+    // 3. max_results = 1 early termination
+    opts.max_results = 1;
+    res = nullptr;
+    assert(barcode_engine_decode_gray_ex(engine, gray.data(), w, h, w, &opts, &res) ==
+           BARCODE_STATUS_OK);
+    assert(barcode_engine_get_result_count(res) == 1);
+    assert(has_codabar_1234(res));
+    barcode_engine_free_results(res);
+
+    // 4. Inverted barcode: succeeds with TRY_INVERTED, rejected when disabled
+    std::vector<uint8_t> inv(gray.size());
+    for (size_t i = 0; i < gray.size(); ++i) {
+        inv[i] = static_cast<uint8_t>(255u - gray[i]);
+    }
+    barcode_decode_options_init(&opts);
+    opts.flags = BARCODE_DECODE_FLAG_TRY_INVERTED;
+    res = nullptr;
+    assert(barcode_engine_decode_gray_ex(engine, inv.data(), w, h, w, &opts, &res) ==
+           BARCODE_STATUS_OK);
+    assert(has_codabar_1234(res));
+    barcode_engine_free_results(res);
+
+    opts.flags = BARCODE_DECODE_FLAG_NONE;
+    res = nullptr;
+    assert(barcode_engine_decode_gray_ex(engine, inv.data(), w, h, w, &opts, &res) ==
+           BARCODE_STATUS_NOT_FOUND);
+    barcode_engine_free_results(res);
+
+    // 5. Orientation hint (90 degrees) with rotated input
+    std::vector<uint8_t> rot90(static_cast<size_t>(w) * static_cast<size_t>(h));
+    for (int32_t y = 0; y < h; ++y) {
+        for (int32_t x = 0; x < w; ++x) {
+            const int32_t dx = h - 1 - y;
+            rot90[static_cast<size_t>(x) * static_cast<size_t>(h) + static_cast<size_t>(dx)] =
+                gray[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)];
+        }
+    }
+    barcode_decode_options_init(&opts);
+    opts.orientation_hint_degrees = 270;
+    opts.flags = BARCODE_DECODE_FLAG_NONE;
+    res = nullptr;
+    assert(barcode_engine_decode_gray_ex(engine, rot90.data(), h, w, h, &opts, &res) ==
+           BARCODE_STATUS_OK);
+    assert(has_codabar_1234(res));
+    barcode_engine_free_results(res);
+
+    // 6. High-res downscaled decode path
+    const int32_t scale = 4;
+    const int32_t hw = w * scale;
+    const int32_t hh = h * scale;
+    std::vector<uint8_t> hires(static_cast<size_t>(hw) * static_cast<size_t>(hh));
+    for (int32_t y = 0; y < hh; ++y) {
+        for (int32_t x = 0; x < hw; ++x) {
+            hires[static_cast<size_t>(y) * static_cast<size_t>(hw) + static_cast<size_t>(x)] =
+                gray[static_cast<size_t>(y / scale) * static_cast<size_t>(w) +
+                     static_cast<size_t>(x / scale)];
+        }
+    }
+    barcode_decode_options_init(&opts);
+    opts.flags = BARCODE_DECODE_FLAG_TRY_DOWNSCALE;
+    res = nullptr;
+    assert(barcode_engine_decode_gray_ex(engine, hires.data(), hw, hh, hw, &opts, &res) ==
+           BARCODE_STATUS_OK);
+    assert(has_codabar_1234(res));
+    barcode_engine_free_results(res);
+}
+
 int main() {
     barcode_engine_t *engine = barcode_engine_create();
     assert(engine != nullptr);
 
     test_invalid_inputs_and_overflows(engine);
     test_pixel_formats_with_stride(engine);
+    test_options_and_optimizations(engine);
     test_deterministic_fuzz(engine);
     barcode_engine_destroy(engine);
 

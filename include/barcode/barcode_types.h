@@ -113,6 +113,23 @@ typedef enum barcode_format {
     BARCODE_FORMAT_POSICODE = 81
 } barcode_format_t;
 
+typedef enum barcode_decode_flags {
+    BARCODE_DECODE_FLAG_NONE = 0,
+    BARCODE_DECODE_FLAG_TRY_INVERTED = 1 << 0,
+    BARCODE_DECODE_FLAG_TRY_ROTATE = 1 << 1,
+    BARCODE_DECODE_FLAG_TRY_DESKEW = 1 << 2,
+    BARCODE_DECODE_FLAG_TRY_DOWNSCALE = 1 << 3,
+    BARCODE_DECODE_FLAG_TRY_HARDER = 1 << 4,
+    BARCODE_DECODE_FLAG_DEFAULT = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4)
+} barcode_decode_flags_t;
+
+typedef struct barcode_decode_options {
+    size_t struct_size;
+    uint32_t flags;
+    int32_t max_results;
+    int32_t orientation_hint_degrees;
+} barcode_decode_options_t;
+
 typedef struct barcode_rect {
     int32_t x;
     int32_t y;
